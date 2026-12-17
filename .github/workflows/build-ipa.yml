@@ -1,0 +1,61 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate fresh iOS runner project
+        run: |
+          rm -rf /tmp/ios_scaffold ios
+          mkdir -p /tmp/ios_scaffold
+          flutter create --platforms=ios --project-name det_app --org com.detmay /tmp/ios_scaffold/det_app
+          cp -R /tmp/ios_scaffold/det_app/ios ./ios
+
+      - name: Install Dart & Flutter dependencies (generates Podfile)
+        run: flutter pub get
+
+      - name: Configure iOS Camera/Photo permissions and display name
+        run: |
+          sed -i '' 's/\r$//' scripts/configure_ios.sh
+          chmod +x scripts/configure_ios.sh
+          bash scripts/configure_ios.sh
+
+      - name: Run static analysis
+        run: flutter analyze
+
+      - name: Run unit and widget tests
+        run: flutter test
+
+      - name: Build iOS release (unsigned)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package Runner.app into .ipa
+        run: |
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/Runner.app
+          cd build/ipa
+          zip -r -y TinhDet.ipa Payload
+          ls -lh TinhDet.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TinhDet-iOS-IPA
+          path: build/ipa/TinhDet.ipa
+          retention-days: 30

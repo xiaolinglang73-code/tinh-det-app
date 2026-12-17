@@ -1,0 +1,27 @@
+name: det_app
+description: Ứng dụng tính toán công thức dệt và lưu trữ, tra cứu ảnh công nghệ dệt.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  image_picker: ^1.1.2
+  camera: ^0.12.2
+  camera_windows: ^0.3.1
+  permission_handler: ^13.1.1
+  path_provider: ^2.1.4
+  path: ^1.9.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
