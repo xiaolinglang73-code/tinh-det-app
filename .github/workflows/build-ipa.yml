@@ -8,6 +8,9 @@ on:
 jobs:
   build-ipa:
     runs-on: macos-26-intel
+    env:
+      PERMISSION_CAMERA: "1"
+      PERMISSION_PHOTOS: "1"
 
     steps:
       - name: Checkout repository
@@ -26,14 +29,14 @@ jobs:
           flutter create --platforms=ios --project-name det_app --org com.detmay /tmp/ios_scaffold/det_app
           cp -R /tmp/ios_scaffold/det_app/ios ./ios
 
-      - name: Install Dart & Flutter dependencies (generates Podfile)
-        run: flutter pub get
-
       - name: Configure iOS Camera/Photo permissions and display name
         run: |
           sed -i '' 's/\r$//' scripts/configure_ios.sh
           chmod +x scripts/configure_ios.sh
           bash scripts/configure_ios.sh
+
+      - name: Install Dart & Flutter dependencies
+        run: flutter pub get
 
       - name: Run static analysis
         run: flutter analyze
@@ -42,7 +45,15 @@ jobs:
         run: flutter test
 
       - name: Build iOS release (unsigned)
-        run: flutter build ios --release --no-codesign
+        run: |
+          set +e
+          flutter build ios --release --no-codesign 2>&1 | tee build_ios.log
+          STATUS=${PIPESTATUS[0]}
+          if [ $STATUS -ne 0 ]; then
+            ERR_TAIL=$(tail -n 25 build_ios.log | tr '\n' ' ')
+            echo "::error title=Xcode Build Error::$ERR_TAIL"
+            exit $STATUS
+          fi
 
       - name: Package Runner.app into .ipa
         run: |
