@@ -74,4 +74,61 @@ class VietnameseSearch {
 
     return 0;
   }
+
+  static final RegExp _separatorRegex = RegExp(r'[\s\-_/]+');
+
+  /// Tính điểm khớp khi tên và ghi chú đã được chuẩn hóa sẵn trên model (`O(1)` không cấp phát lại).
+  static int scorePrepared({
+    required String normalizedQuery,
+    String? compactQuery,
+    List<String>? tokens,
+    required String normalizedName,
+    String normalizedNote = '',
+  }) {
+    if (normalizedQuery.isEmpty) return 1;
+    if (normalizedName == normalizedQuery) return 100;
+    if (normalizedName.startsWith(normalizedQuery)) return 80;
+    if (normalizedName.contains(normalizedQuery)) return 60;
+
+    final cq = compactQuery ?? normalizedQuery.replaceAll(_separatorRegex, '');
+    if (cq.isNotEmpty &&
+        normalizedName.replaceAll(_separatorRegex, '').contains(cq)) {
+      return 50;
+    }
+
+    final tok =
+        tokens ?? normalizedQuery.split(' ').where((t) => t.isNotEmpty).toList();
+    if (tok.isNotEmpty && tok.every(normalizedName.contains)) {
+      return 40;
+    }
+    if (normalizedNote.contains(normalizedQuery)) return 25;
+    if (tok.isNotEmpty &&
+        tok.every(
+          (t) => normalizedName.contains(t) || normalizedNote.contains(t),
+        )) {
+      return 15;
+    }
+    return 0;
+  }
+
+  /// So sánh 2 chuỗi tiếng Việt theo thứ tự tự nhiên A → Z (không phân biệt dấu,
+  /// sắp số tự nhiên để `CN-2` đứng trước `CN-10`).
+  static int compareNatural(String a, String b) {
+    final normA = normalize(a);
+    final normB = normalize(b);
+    final chunkPattern = RegExp(r'(\d+|\D+)');
+    final partsA = chunkPattern.allMatches(normA).map((m) => m.group(0)!).toList();
+    final partsB = chunkPattern.allMatches(normB).map((m) => m.group(0)!).toList();
+
+    final minLen = partsA.length < partsB.length ? partsA.length : partsB.length;
+    for (var i = 0; i < minLen; i++) {
+      final sa = partsA[i];
+      final sb = partsB[i];
+      final na = int.tryParse(sa);
+      final nb = int.tryParse(sb);
+      final cmp = (na != null && nb != null) ? na.compareTo(nb) : sa.compareTo(sb);
+      if (cmp != 0) return cmp;
+    }
+    return partsA.length.compareTo(partsB.length);
+  }
 }

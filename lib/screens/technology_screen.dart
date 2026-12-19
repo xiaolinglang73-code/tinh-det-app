@@ -6,6 +6,8 @@ import '../models/technology_item.dart';
 import '../services/technology_storage.dart';
 import '../theme/app_theme.dart';
 import '../utils/vietnamese_search.dart';
+import '../widgets/cached_file_thumb.dart';
+import '../widgets/liquid_glass.dart';
 import '../widgets/modern_controls.dart';
 import 'technology_detail_screen.dart';
 import 'technology_form_screen.dart';
@@ -13,7 +15,14 @@ import 'technology_form_screen.dart';
 class TechnologyScreen extends StatefulWidget {
   final VoidCallback? onDataChanged;
 
-  const TechnologyScreen({super.key, this.onDataChanged});
+  @visibleForTesting
+  final List<TechnologyItem>? initialItems;
+
+  const TechnologyScreen({
+    super.key,
+    this.onDataChanged,
+    this.initialItems,
+  });
 
   @override
   State<TechnologyScreen> createState() => TechnologyScreenState();
@@ -25,7 +34,8 @@ class TechnologyScreenState extends State<TechnologyScreen> {
   List<TechnologyItem> _allItems = [];
   Directory? _imagesDir;
   bool _isLoading = true;
-  bool _isGridView = true;
+  bool _isGridView = false;
+  bool _sortByName = false;
   String _query = '';
   String _selectedFilterTag = '';
   bool _onlyPinned = false;
@@ -33,7 +43,12 @@ class TechnologyScreenState extends State<TechnologyScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    if (widget.initialItems != null) {
+      _allItems = List<TechnologyItem>.from(widget.initialItems!);
+      _isLoading = false;
+    } else {
+      _loadData();
+    }
     _searchController.addListener(() {
       setState(() {
         _query = _searchController.text;
@@ -65,6 +80,8 @@ class TechnologyScreenState extends State<TechnologyScreen> {
       });
     }
   }
+
+  Future<void> reloadData() => _loadData();
 
   /// Cho phép mở nhanh màn hình lưu công nghệ kèm bật Camera ngay từ Menu.
   Future<void> openQuickCameraCapture() async {
@@ -127,14 +144,30 @@ class TechnologyScreenState extends State<TechnologyScreen> {
       base = base.where((e) => e.tag == _selectedFilterTag).toList();
     }
 
-    if (_query.trim().isEmpty) return base;
+    if (_query.trim().isEmpty) {
+      if (!_sortByName) return base;
+      final sorted = List<TechnologyItem>.from(base);
+      sorted.sort((a, b) {
+        if (a.isPinned != b.isPinned) {
+          return a.isPinned ? -1 : 1;
+        }
+        return VietnameseSearch.compareNatural(a.name, b.name);
+      });
+      return sorted;
+    }
+
+    final qNorm = VietnameseSearch.normalize(_query);
+    final compactQ = qNorm.replaceAll(RegExp(r'[\s\-_/]+'), '');
+    final tokens = qNorm.split(' ').where((t) => t.isNotEmpty).toList();
 
     final scored = <MapEntry<TechnologyItem, int>>[];
     for (final item in base) {
-      final score = VietnameseSearch.matchScore(
-        query: _query,
-        name: item.name,
-        note: '${item.tag} ${item.note}',
+      final score = VietnameseSearch.scorePrepared(
+        normalizedQuery: qNorm,
+        compactQuery: compactQ,
+        tokens: tokens,
+        normalizedName: item.normalizedName,
+        normalizedNote: item.normalizedMeta,
       );
       if (score > 0) {
         scored.add(MapEntry(item, score));
@@ -191,15 +224,15 @@ class TechnologyScreenState extends State<TechnologyScreen> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color.fromRGBO(139, 92, 246, 0.14),
+                    color: AppTheme.violetAccent.withAlpha(32),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     '${_allItems.length}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppTheme.violetAccent,
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -214,7 +247,7 @@ class TechnologyScreenState extends State<TechnologyScreen> {
                 tooltip: 'Mở Camera chụp nhanh CN',
                 onPressed: () => _openAddForm(autoCamera: true),
                 style: IconButton.styleFrom(
-                  backgroundColor: const Color.fromRGBO(139, 92, 246, 0.14),
+                  backgroundColor: AppTheme.violetAccent.withAlpha(32),
                   foregroundColor: AppTheme.violetAccent,
                 ),
                 icon: const Icon(Icons.camera_alt_rounded, size: 20),
@@ -240,20 +273,10 @@ class TechnologyScreenState extends State<TechnologyScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF131C2E) : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: isDark
-                            ? null
-                            : const [
-                                BoxShadow(
-                                  color: Color.fromRGBO(15, 23, 42, 0.04),
-                                  blurRadius: 12,
-                                  offset: Offset(0, 4),
-                                ),
-                              ],
-                      ),
+                    child: LiquidGlassSurface(
+                      enableBlur: true,
+                      borderRadius: 17,
+                      tintColor: AppTheme.violetAccent,
                       child: TextField(
                         controller: _searchController,
                         textInputAction: TextInputAction.search,
@@ -261,6 +284,9 @@ class TechnologyScreenState extends State<TechnologyScreen> {
                           hintText: 'Gõ tên công nghệ để ra ảnh...',
                           prefixIcon: const Icon(Icons.search_rounded),
                           fillColor: Colors.transparent,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
                           suffixIcon: _query.isNotEmpty
                               ? IconButton(
                                   icon: const Icon(Icons.clear_rounded),
@@ -274,27 +300,19 @@ class TechnologyScreenState extends State<TechnologyScreen> {
                   ),
                   if (_allItems.isNotEmpty) ...[
                     const SizedBox(width: 8),
-                    Material(
-                      color: isDark ? const Color(0xFF131C2E) : Colors.white,
-                      borderRadius: BorderRadius.circular(15),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(15),
-                        onTap: () {
-                          setState(() {
-                            _isGridView = !_isGridView;
-                          });
-                        },
-                        child: Container(
+                    LiquidGlassPressable(
+                      onTap: () {
+                        setState(() {
+                          _isGridView = !_isGridView;
+                        });
+                      },
+                      child: LiquidGlassSurface(
+                        enableBlur: true,
+                        borderRadius: 16,
+                        tintColor: AppTheme.violetAccent,
+                        child: SizedBox(
                           width: 48,
                           height: 48,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(15),
-                            border: Border.all(
-                              color: isDark
-                                  ? const Color(0xFF263349)
-                                  : const Color(0xFFE2E8F0),
-                            ),
-                          ),
                           child: Icon(
                             _isGridView
                                 ? Icons.view_agenda_outlined
@@ -310,48 +328,57 @@ class TechnologyScreenState extends State<TechnologyScreen> {
               ),
             ),
 
-            // Dải lọc nhanh theo Ghim & Tag (chỉ hiện khi đã có dữ liệu)
+            // Dải lọc nhanh theo Ghim, Sắp xếp & Tag (tự xuống dòng, không cần lướt ngang)
             if (_allItems.isNotEmpty)
-              SizedBox(
-                height: 38,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  children: [
-                    _FilterMiniChip(
-                      label: 'Tất cả',
-                      selected: !_onlyPinned && _selectedFilterTag.isEmpty,
-                      onTap: () {
-                        setState(() {
-                          _onlyPinned = false;
-                          _selectedFilterTag = '';
-                        });
-                      },
-                    ),
-                    const SizedBox(width: 7),
-                    _FilterMiniChip(
-                      label: '★ Đã ghim',
-                      selected: _onlyPinned,
-                      onTap: () {
-                        setState(() {
-                          _onlyPinned = !_onlyPinned;
-                        });
-                      },
-                    ),
-                    for (final tag in tags) ...[
-                      const SizedBox(width: 7),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: [
                       _FilterMiniChip(
-                        label: tag,
-                        selected: _selectedFilterTag == tag,
+                        label: 'Tất cả',
+                        selected: !_onlyPinned && _selectedFilterTag.isEmpty,
                         onTap: () {
                           setState(() {
-                            _selectedFilterTag =
-                                _selectedFilterTag == tag ? '' : tag;
+                            _onlyPinned = false;
+                            _selectedFilterTag = '';
                           });
                         },
                       ),
+                      _FilterMiniChip(
+                        label: '★ Đã ghim',
+                        selected: _onlyPinned,
+                        onTap: () {
+                          setState(() {
+                            _onlyPinned = !_onlyPinned;
+                          });
+                        },
+                      ),
+                      _FilterMiniChip(
+                        label: '↕ Tên A–Z',
+                        selected: _sortByName,
+                        onTap: () {
+                          setState(() {
+                            _sortByName = !_sortByName;
+                          });
+                        },
+                      ),
+                      for (final tag in tags)
+                        _FilterMiniChip(
+                          label: tag,
+                          selected: _selectedFilterTag == tag,
+                          onTap: () {
+                            setState(() {
+                              _selectedFilterTag =
+                                  _selectedFilterTag == tag ? '' : tag;
+                            });
+                          },
+                        ),
                     ],
-                  ],
+                  ),
                 ),
               ),
 
@@ -469,28 +496,29 @@ class _FilterMiniChip extends StatelessWidget {
           gradient: selected ? AppTheme.techGradient : null,
           color: selected
               ? null
-              : (isDark ? const Color(0xFF131C2E) : Colors.white),
+              : (isDark
+                    ? AppTheme.spec.darkTintSurface.withValues(alpha: 0.70)
+                    : Colors.white.withValues(alpha: 0.70)),
           borderRadius: BorderRadius.circular(20),
-          border: selected
-              ? null
-              : Border.all(
-                  color: isDark
-                      ? const Color(0xFF263349)
-                      : const Color(0xFFE2E8F0),
-                ),
+          border: Border.all(
+            color: selected
+                ? const Color.fromRGBO(255, 255, 255, 0.36)
+                : (isDark
+                      ? const Color.fromRGBO(255, 255, 255, 0.14)
+                      : const Color.fromRGBO(255, 255, 255, 0.90)),
+          ),
         ),
-        child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: selected
-                  ? Colors.white
-                  : (isDark
-                      ? const Color(0xFFCBD5E1)
-                      : const Color(0xFF475569)),
-            ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            letterSpacing: -0.1,
+            fontWeight: FontWeight.w600,
+            color: selected
+                ? Colors.white
+                : (isDark
+                    ? const Color(0xFFCBD5E1)
+                    : const Color(0xFF48484A)),
           ),
         ),
       ),
@@ -532,10 +560,11 @@ class _CompactTechGridCard extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (coverFile != null)
-            Image.file(
-              coverFile!,
+            CachedFileThumb(
+              file: coverFile!,
+              decodeHintLogicalSize: 220,
               fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Container(
+              fallback: Container(
                 color: const Color(0xFF1E293B),
                 child: const Icon(
                   Icons.broken_image_outlined,
@@ -546,7 +575,7 @@ class _CompactTechGridCard extends StatelessWidget {
             )
           else
             Container(
-              decoration: const BoxDecoration(gradient: AppTheme.techGradient),
+              decoration: BoxDecoration(gradient: AppTheme.techGradient),
             ),
 
           // Lớp phủ gradient dưới đáy để đọc tên công nghệ sắc nét
@@ -586,8 +615,7 @@ class _CompactTechGridCard extends StatelessWidget {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color:
-                                    const Color.fromRGBO(139, 92, 246, 0.85),
+                                color: AppTheme.violetAccent.withAlpha(220),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -597,7 +625,7 @@ class _CompactTechGridCard extends StatelessWidget {
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 10,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -623,7 +651,7 @@ class _CompactTechGridCard extends StatelessWidget {
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 10,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -641,7 +669,7 @@ class _CompactTechGridCard extends StatelessWidget {
                                       : Icons.star_border_rounded,
                                   size: 15,
                                   color: item.isPinned
-                                      ? const Color(0xFFFBBF24)
+                                      ? AppTheme.amberAccent
                                       : Colors.white,
                                 ),
                               ),
@@ -658,7 +686,7 @@ class _CompactTechGridCard extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         height: 1.2,
                       ),
                     ),
@@ -703,22 +731,14 @@ class _CompactTechListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardBg = isDark ? const Color(0xFF131C2E) : Colors.white;
-    final borderColor = isDark
-        ? const Color.fromRGBO(255, 255, 255, 0.08)
-        : const Color.fromRGBO(15, 23, 42, 0.06);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
-      ),
+    return LiquidGlassSurface(
+      borderRadius: 19,
+      tintColor: AppTheme.violetAccent,
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(19),
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(19),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(10),
@@ -730,11 +750,11 @@ class _CompactTechListRow extends StatelessWidget {
                     width: 58,
                     height: 58,
                     child: coverFile != null
-                        ? Image.file(
-                            coverFile!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
+                        ? CachedFileThumb(
+                            file: coverFile!,
+                            width: 58,
+                            height: 58,
+                            fallback: Container(
                               color: const Color(0xFF1E293B),
                               child: const Icon(
                                 Icons.broken_image_outlined,
@@ -744,7 +764,7 @@ class _CompactTechListRow extends StatelessWidget {
                             ),
                           )
                         : Container(
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               gradient: AppTheme.techGradient,
                             ),
                           ),
@@ -764,7 +784,8 @@ class _CompactTechListRow extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.2,
                               ),
                             ),
                           ),
@@ -776,13 +797,12 @@ class _CompactTechListRow extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color:
-                                    const Color.fromRGBO(139, 92, 246, 0.14),
+                                color: AppTheme.violetAccent.withAlpha(34),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 item.tag,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppTheme.violetAccent,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,

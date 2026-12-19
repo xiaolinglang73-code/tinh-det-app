@@ -1,18 +1,20 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/app_logo.dart';
+import '../widgets/modern_controls.dart';
 import 'home_screen.dart';
 
-/// Màn hình mở đầu hiển thị Logo hiện đại trước khi vào Menu chính.
+/// Màn hình mở đầu tối giản, chuyển tiếp mượt vào Menu chính.
 class SplashScreen extends StatefulWidget {
   final Duration duration;
 
   const SplashScreen({
     super.key,
-    this.duration = const Duration(milliseconds: 1600),
+    this.duration = const Duration(milliseconds: 1000),
   });
 
   @override
@@ -31,15 +33,15 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 850),
+      duration: const Duration(milliseconds: 800),
     );
     _scaleAnimation = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeOutBack,
+      curve: Curves.easeOutCubic,
     );
     _fadeAnimation = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeIn,
+      curve: Curves.easeOut,
     );
 
     _controller.forward();
@@ -48,7 +50,7 @@ class _SplashScreenState extends State<SplashScreen>
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         PageRouteBuilder<void>(
-          transitionDuration: const Duration(milliseconds: 420),
+          transitionDuration: const Duration(milliseconds: 380),
           pageBuilder: (context, animation, secondaryAnimation) =>
               const HomeScreen(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -68,52 +70,70 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final spec = AppTheme.spec;
+    final labelColor = isDark ? AppTheme.iosLabelDark : AppTheme.iosLabelLight;
+    final subColor =
+        isDark ? AppTheme.iosSecondaryLabelDark : AppTheme.iosSecondaryLabelLight;
+
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: AppTheme.brandGradient,
-        ),
+      body: AmbientBackdrop(
         child: SafeArea(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Spacer(),
               ScaleTransition(
-                scale: _scaleAnimation,
+                scale: Tween<double>(begin: 0.92, end: 1.0).animate(
+                  _scaleAnimation,
+                ),
                 child: FadeTransition(
                   opacity: _fadeAnimation,
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color.fromRGBO(255, 255, 255, 0.16),
-                      borderRadius: BorderRadius.circular(36),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(32),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color.fromRGBO(255, 255, 255, 0.06)
+                              : const Color.fromRGBO(255, 255, 255, 0.72),
+                          borderRadius: BorderRadius.circular(32),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color.fromRGBO(255, 255, 255, 0.12)
+                                : const Color.fromRGBO(255, 255, 255, 0.90),
+                            width: 0.9,
+                          ),
+                        ),
+                        child: const AppLogo(size: 88, showShadow: false),
+                      ),
                     ),
-                    child: const AppLogo(size: 104, showShadow: false),
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               FadeTransition(
                 opacity: _fadeAnimation,
-                child: const Column(
+                child: Column(
                   children: [
                     Text(
-                      'TÍNH DỆT',
+                      'YIDOAN',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 32,
+                        color: labelColor,
+                        fontSize: 28,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 2.2,
+                        letterSpacing: 1.4,
                       ),
                     ),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
-                      'Công thức • Công nghệ • Ghi chú xưởng dệt',
+                      'Công thức • Công nghệ • Ghi chú Dệt May',
                       style: TextStyle(
-                        color: Color(0xFFE0F2FE),
-                        fontSize: 14,
+                        color: subColor,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -121,14 +141,14 @@ class _SplashScreenState extends State<SplashScreen>
                 ),
               ),
               const Spacer(),
-              const Padding(
-                padding: EdgeInsets.only(bottom: 36),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 36),
                 child: SizedBox(
-                  width: 28,
-                  height: 28,
+                  width: 24,
+                  height: 24,
                   child: CircularProgressIndicator(
-                    strokeWidth: 2.6,
-                    color: Colors.white,
+                    strokeWidth: 2.2,
+                    color: isDark ? spec.primaryDark : spec.primary,
                   ),
                 ),
               ),

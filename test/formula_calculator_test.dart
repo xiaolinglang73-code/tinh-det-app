@@ -214,4 +214,183 @@ void main() {
       );
     });
   });
+
+  group('FormulaCalculator - Tính Curoa dẹt (Tốc độ / 3.15 / (25|27) / Xoắn)', () {
+    test('tính đúng với hệ số 25: 15750 / 3.15 / 25 / 20 = 10', () {
+      final result = FormulaCalculator.calculateFlatPulley(
+        rawSpeed: '15750',
+        factor: FlatPulleyFactor.factor25,
+        rawTwist: '20',
+      );
+
+      expect(result, isNotNull);
+      expect(result!.rawValue, closeTo(10.0, 0.0001));
+      expect(result.formattedMain, '10');
+      expect(result.roundedInteger, 10);
+    });
+
+    test('tính đúng với hệ số 27 và dấu phẩy thập phân: 15000 / 3.15 / 27 / 25 = 7.05', () {
+      final result = FormulaCalculator.calculateFlatPulley(
+        rawSpeed: '15000',
+        factor: FlatPulleyFactor.factor27,
+        rawTwist: '25,0',
+      );
+
+      expect(result, isNotNull);
+      expect(result!.rawValue, closeTo(7.05467, 0.0001));
+      expect(result.formattedMain, '7.05');
+      expect(result.formattedOneDecimal, '7.1');
+      expect(result.roundedInteger, 7);
+    });
+
+    test('trả về null với tốc độ hoặc độ xoắn <= 0', () {
+      expect(
+        FormulaCalculator.calculateFlatPulley(
+          rawSpeed: '0',
+          factor: FlatPulleyFactor.factor25,
+          rawTwist: '20',
+        ),
+        isNull,
+      );
+      expect(
+        FormulaCalculator.calculateFlatPulley(
+          rawSpeed: '15000',
+          factor: FlatPulleyFactor.factor27,
+          rawTwist: '-5',
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('FormulaCalculator - Trọng lượng chênh lệch (%)', () {
+    test('tính đúng độ lệch dương (+) với chỉ số 39.2 và 6 cọc 100m = 8.85', () {
+      final result = FormulaCalculator.calculateWeightDeviation(
+        rawYarnCount: '39.2',
+        rawSixSpindlesWeight: '8.85',
+      );
+
+      expect(result, isNotNull);
+      expect(result!.yarnFactor, 14.9);
+      expect(result.standardDryWeight, 1.373);
+      expect(result.actualDryWeight, closeTo(8.85 / 6 / 1.064, 0.0001));
+      expect(result.formatSignedPercent(decimals: 2), '+0.97');
+      expect(result.formatSignedPercent(decimals: 1), '+1.0');
+    });
+
+    test('tính đúng độ lệch âm (-) với chỉ số 39,2 và 6 cọc 100m = 8,65', () {
+      final result = FormulaCalculator.calculateWeightDeviation(
+        rawYarnCount: '39,2',
+        rawSixSpindlesWeight: '8,65',
+      );
+
+      expect(result, isNotNull);
+      expect(result!.formatSignedPercent(decimals: 2), '-1.31');
+      expect(result.formatSignedPercent(decimals: 1), '-1.3');
+    });
+
+    test('hỗ trợ chọn số cọc từ 1 đến tối đa 8 cọc (vd: 8 cọc = 11.80)', () {
+      final result = FormulaCalculator.calculateWeightDeviation(
+        rawYarnCount: '39.2',
+        rawSixSpindlesWeight: '11.80',
+        spindleCount: 8,
+      );
+
+      expect(result, isNotNull);
+      expect(result!.spindleCount, 8);
+      // 11.80 / 8 / 1.064 = 1.386278 -> +0.97%
+      expect(result.formatSignedPercent(decimals: 2), '+0.97');
+
+      // Quá 8 cọc trả về null
+      expect(
+        FormulaCalculator.calculateWeightDeviation(
+          rawYarnCount: '39.2',
+          rawSixSpindlesWeight: '11.80',
+          spindleCount: 9,
+        ),
+        isNull,
+      );
+    });
+
+    test('trả về null nếu chỉ số hoặc trọng lượng <= 0', () {
+      expect(
+        FormulaCalculator.calculateWeightDeviation(
+          rawYarnCount: '0',
+          rawSixSpindlesWeight: '8.85',
+        ),
+        isNull,
+      );
+      expect(
+        FormulaCalculator.calculateWeightDeviation(
+          rawYarnCount: '39.2',
+          rawSixSpindlesWeight: '-1',
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('FormulaCalculator - Hiệu số sợi lõi (Sheet1 & Sheet2)', () {
+    test('tính đúng mẫu Excel Sheet1: chỉ số 12, lõi 40D, bội số 2.5', () {
+      final res = FormulaCalculator.calculateCoreYarnFactor(
+        rawYarnCount: '12',
+        rawCoreDenier: '40',
+        rawCoreDraftRatio: '2,5',
+      );
+
+      expect(res, isNotNull);
+      expect(res!.formattedCoreFactor, '1.8');
+      expect(res.formattedFiberFactor, '48.6');
+      expect(res.formattedAverageFactor, '50.4');
+      expect(res.formattedCoreRatio, '0.035');
+      expect(res.formattedCottonRatio, '0.965');
+      expect(res.formattedCoreMoisture, '0.05');
+      expect(res.formattedCottonMoisture, '8.20');
+      expect(res.formattedAverageMoisture, '8.2');
+      expect(res.formattedMoistureDivisor, '10.82');
+      expect(res.formattedStandardDryWeight, '4.653');
+    });
+
+    test('bảng tra Sheet2 40D & 70D khớp từng dòng Excel', () {
+      final rows40 = FormulaCalculator.buildCoreDraftRows(denier: 40);
+      expect(rows40.length, 74);
+      expect(rows40.first.formattedReading, '11.0');
+      expect(rows40.first.formattedDividedByThree, '3.67');
+      expect(rows40.first.formattedDraftRatio, '3.27');
+      final row144 = rows40.firstWhere((r) => r.formattedReading == '14.4');
+      expect(row144.formattedDividedByThree, '4.80');
+      expect(row144.formattedDraftRatio, '2.50');
+      expect(rows40.last.formattedReading, '18.3');
+      expect(rows40.last.formattedDividedByThree, '6.10');
+      expect(rows40.last.formattedDraftRatio, '1.97');
+
+      final rows70 = FormulaCalculator.buildCoreDraftRows(denier: 70);
+      expect(rows70.length, 74);
+      expect(rows70.first.formattedReading, '18.0');
+      expect(rows70.first.formattedDividedByThree, '6.00');
+      expect(rows70.first.formattedDraftRatio, '3.50');
+      expect(rows70.last.formattedReading, '25.3');
+      expect(rows70.last.formattedDividedByThree, '8.43');
+      expect(rows70.last.formattedDraftRatio, '2.49');
+    });
+
+    test('trả về null khi có thông số <= 0 hoặc trống', () {
+      expect(
+        FormulaCalculator.calculateCoreYarnFactor(
+          rawYarnCount: '12',
+          rawCoreDenier: '0',
+          rawCoreDraftRatio: '2.5',
+        ),
+        isNull,
+      );
+      expect(
+        FormulaCalculator.calculateCoreYarnFactor(
+          rawYarnCount: '',
+          rawCoreDenier: '40',
+          rawCoreDraftRatio: '2.5',
+        ),
+        isNull,
+      );
+    });
+  });
 }

@@ -40,5 +40,11 @@ void main() {
       expect(exactNameScore, greaterThan(noteOnlyScore));
       expect(noteOnlyScore, greaterThan(0));
     });
+
+    test('sắp xếp tự nhiên Tên A–Z không phân biệt dấu và đúng thứ tự số', () {
+      final list = ['jc5', 'CN-10', 'CN-2', 'Áo', 'a'];
+      list.sort(VietnameseSearch.compareNatural);
+      expect(list, ['a', 'Áo', 'CN-2', 'CN-10', 'jc5']);
+    });
   });
 }

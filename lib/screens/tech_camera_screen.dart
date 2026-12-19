@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -8,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../services/camera_permission_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/modern_controls.dart';
+import '../widgets/photo_attachment_tile.dart';
 
 /// Màn hình Camera tích hợp sẵn trong app để xin quyền & chụp nhanh bảng công nghệ
 /// (hỗ trợ chụp 1 hoặc nhiều tờ liên tiếp, bật đèn Flash, khung căn chỉnh tài liệu).
@@ -18,7 +20,8 @@ class TechCameraScreen extends StatefulWidget {
   State<TechCameraScreen> createState() => _TechCameraScreenState();
 }
 
-class _TechCameraScreenState extends State<TechCameraScreen> {
+class _TechCameraScreenState extends State<TechCameraScreen>
+    with WidgetsBindingObserver {
   CameraController? _controller;
   List<CameraDescription> _cameras = [];
   int _selectedCameraIndex = 0;
@@ -26,6 +29,7 @@ class _TechCameraScreenState extends State<TechCameraScreen> {
   bool _isInitializing = true;
   bool _isCapturing = false;
   bool _torchEnabled = false;
+  bool _pausedByLifecycle = false;
   MediaPermissionResult _permissionState = MediaPermissionResult.granted;
   String? _noCameraMessage;
 
@@ -35,13 +39,40 @@ class _TechCameraScreenState extends State<TechCameraScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initCameraFlow();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller?.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      if (_isInitializing) return;
+      final ctrl = _controller;
+      if (ctrl != null) {
+        _controller = null;
+        _torchEnabled = false;
+        _pausedByLifecycle = true;
+        ctrl.dispose();
+        if (mounted) {
+          setState(() {});
+        }
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      if (_isInitializing) return;
+      if (_pausedByLifecycle ||
+          _permissionState != MediaPermissionResult.granted) {
+        _pausedByLifecycle = false;
+        _initCameraFlow();
+      }
+    }
   }
 
   Future<void> _initCameraFlow() async {
@@ -120,9 +151,23 @@ class _TechCameraScreenState extends State<TechCameraScreen> {
       });
     } catch (_) {
       await controller.dispose();
+      MediaPermissionResult nextPermission = MediaPermissionResult.granted;
+      if (Platform.isIOS || Platform.isAndroid) {
+        try {
+          final status = await Permission.camera.status;
+          if (status.isPermanentlyDenied || status.isRestricted) {
+            nextPermission = MediaPermissionResult.permanentlyDenied;
+          } else if (!status.isGranted) {
+            nextPermission = MediaPermissionResult.denied;
+          }
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
-        _permissionState = MediaPermissionResult.denied;
+        _permissionState = nextPermission;
+        _noCameraMessage = nextPermission == MediaPermissionResult.granted
+            ? 'Không thể khởi động ống kính Camera lúc này. Bạn có thể thử mở lại hoặc chọn ảnh từ máy.'
+            : null;
         _isInitializing = false;
       });
     }
@@ -156,6 +201,7 @@ class _TechCameraScreenState extends State<TechCameraScreen> {
     final ctrl = _controller;
     if (ctrl == null || !ctrl.value.isInitialized || _isCapturing) return;
 
+    HapticFeedback.mediumImpact();
     setState(() {
       _isCapturing = true;
     });
@@ -278,41 +324,16 @@ class _TechCameraScreenState extends State<TechCameraScreen> {
                   separatorBuilder: (context, index) =>
                       const SizedBox(width: 8),
                   itemBuilder: (context, index) {
-                    return Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.file(
-                            File(_capturedPaths[index]),
-                            width: 60,
-                            height: 60,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        Positioned(
-                          right: 2,
-                          top: 2,
-                          child: GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                _capturedPaths.removeAt(index);
-                              });
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: const BoxDecoration(
-                                color: Colors.black87,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.close_rounded,
-                                size: 13,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                    return PhotoAttachmentTile(
+                      file: File(_capturedPaths[index]),
+                      size: 60,
+                      borderRadius: 12,
+                      onRemove: () {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          _capturedPaths.removeAt(index);
+                        });
+                      },
                     );
                   },
                 ),
@@ -423,7 +444,7 @@ class _TechCameraScreenState extends State<TechCameraScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(18),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: AppTheme.techGradient,
                   shape: BoxShape.circle,
                 ),
@@ -445,7 +466,7 @@ class _TechCameraScreenState extends State<TechCameraScreen> {
               const SizedBox(height: 8),
               Text(
                 isPermanent
-                    ? 'Quyền Camera đang tắt trong Cài đặt iPhone. Hãy bấm nút bên dưới để bật Camera cho ứng dụng Tính Dệt.'
+                    ? 'Quyền Camera đang tắt trong Cài đặt iPhone. Hãy bấm nút bên dưới để bật Camera cho ứng dụng YIDOAN.'
                     : 'Ứng dụng cần quyền Camera để chụp trực tiếp bảng công nghệ dệt lưu vào máy.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -522,6 +543,19 @@ class _TechCameraScreenState extends State<TechCameraScreen> {
                 icon: Icons.photo_library_rounded,
                 gradient: AppTheme.techGradient,
                 onPressed: _pickFallbackFromGallery,
+              ),
+              const SizedBox(height: 10),
+              TextButton.icon(
+                onPressed: _initCameraFlow,
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  size: 18,
+                  color: Color(0xFF7DD3FC),
+                ),
+                label: const Text(
+                  'Thử mở lại Camera',
+                  style: TextStyle(color: Color(0xFF7DD3FC)),
+                ),
               ),
             ],
           ),

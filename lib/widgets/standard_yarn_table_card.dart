@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/formula_calculator.dart';
+import '../theme/app_theme.dart';
+import 'liquid_glass.dart';
 
 class StandardYarnRowData {
   final String countLabel;
@@ -74,12 +76,6 @@ class _StandardYarnTableCardState extends State<StandardYarnTableCard> {
   late final List<StandardYarnRowData> _allRows;
   String _query = '';
 
-  static const LinearGradient _tableGradient = LinearGradient(
-    colors: [Color(0xFF0EA5E9), Color(0xFF10B981)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
   @override
   void initState() {
     super.initState();
@@ -127,20 +123,22 @@ class _StandardYarnTableCardState extends State<StandardYarnTableCard> {
     final rows = _filteredRows;
 
     final borderColor =
-        isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
-    final headerBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFE0F2FE);
-    final headerTextColor =
-        isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1);
-    final oddRowBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final evenRowBg =
-        isDark ? const Color(0xFF162033) : const Color(0xFFF8FAFC);
+        isDark ? const Color.fromRGBO(255, 255, 255, 0.14) : colorScheme.outlineVariant;
+    final headerBg = isDark
+        ? AppTheme.spec.darkTintSurface.withValues(alpha: 0.90)
+        : AppTheme.spec.lightTintSurface;
+    final headerTextColor = colorScheme.primary;
+    final oddRowBg = isDark
+        ? AppTheme.spec.darkScaffoldBg.withValues(alpha: 0.72)
+        : Colors.white.withValues(alpha: 0.72);
+    final evenRowBg = isDark
+        ? AppTheme.spec.darkTintSurface.withValues(alpha: 0.56)
+        : AppTheme.spec.lightTintSurface.withValues(alpha: 0.42);
+    final tableGrad = AppTheme.speedGradient;
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
+    return LiquidGlassSurface(
+      borderRadius: 24,
+      tintColor: tableGrad.colors.first,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -151,8 +149,12 @@ class _StandardYarnTableCardState extends State<StandardYarnTableCard> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    gradient: _tableGradient,
-                    borderRadius: BorderRadius.circular(14),
+                    gradient: tableGrad,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: const Color.fromRGBO(255, 255, 255, 0.34),
+                      width: 0.85,
+                    ),
                   ),
                   child: const Icon(
                     Icons.view_list_rounded,
@@ -167,7 +169,7 @@ class _StandardYarnTableCardState extends State<StandardYarnTableCard> {
                       Text(
                         'Bảng tra Hiệu số & TL khô chuẩn',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 2),

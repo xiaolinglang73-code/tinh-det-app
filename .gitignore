@@ -35,3 +35,7 @@ migrate_working_dir/
 *.ipa
 # Widget Preview related
 .widget_preview/
+
+# Local AI keys (kept out of public git)
+assets/config/ai_local.json
+assets/config/*.local.json

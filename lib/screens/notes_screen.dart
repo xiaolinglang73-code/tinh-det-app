@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/note_item.dart';
 import '../services/note_storage.dart';
 import '../theme/app_theme.dart';
 import '../utils/vietnamese_search.dart';
+import '../widgets/cached_file_thumb.dart';
+import '../widgets/liquid_glass.dart';
 import '../widgets/modern_controls.dart';
 import 'note_form_screen.dart';
 
@@ -13,12 +17,13 @@ class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key, this.onDataChanged});
 
   @override
-  State<NotesScreen> createState() => _NotesScreenState();
+  State<NotesScreen> createState() => NotesScreenState();
 }
 
-class _NotesScreenState extends State<NotesScreen> {
+class NotesScreenState extends State<NotesScreen> {
   final TextEditingController _searchController = TextEditingController();
   List<NoteItem> _notes = [];
+  Directory? _imagesDir;
   bool _isLoading = true;
   String _query = '';
 
@@ -39,23 +44,39 @@ class _NotesScreenState extends State<NotesScreen> {
     super.dispose();
   }
 
+  Future<void> reloadData() => _loadNotes();
+
   Future<void> _loadNotes() async {
-    final notes = await NoteStorage.instance.loadAll();
-    if (!mounted) return;
-    setState(() {
-      _notes = notes;
-      _isLoading = false;
-    });
-    widget.onDataChanged?.call();
+    try {
+      final dir = await NoteStorage.instance.getImagesDir();
+      final notes = await NoteStorage.instance.loadAll();
+      if (!mounted) return;
+      setState(() {
+        _imagesDir = dir;
+        _notes = notes;
+        _isLoading = false;
+      });
+      widget.onDataChanged?.call();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
 
   List<NoteItem> get _filteredNotes {
-    if (_query.trim().isEmpty) return _notes;
+    final qNorm = VietnameseSearch.normalize(_query);
+    if (qNorm.isEmpty) return _notes;
+    final compactQ = qNorm.replaceAll(RegExp(r'[\s\-_/]+'), '');
+    final tokens = qNorm.split(' ').where((t) => t.isNotEmpty).toList();
     return _notes.where((note) {
-      return VietnameseSearch.matchScore(
-            query: _query,
-            name: note.title,
-            note: note.content,
+      return VietnameseSearch.scorePrepared(
+            normalizedQuery: qNorm,
+            compactQuery: compactQ,
+            tokens: tokens,
+            normalizedName: note.normalizedTitle,
+            normalizedNote: note.normalizedContent,
           ) >
           0;
     }).toList();
@@ -96,13 +117,29 @@ class _NotesScreenState extends State<NotesScreen> {
     );
 
     if (confirmed != true) return;
-    await NoteStorage.instance.deleteNote(note.id);
+    await NoteStorage.instance.deleteNote(note);
     await _loadNotes();
   }
 
   Future<void> _togglePin(NoteItem note) async {
     await NoteStorage.instance.togglePin(note);
     await _loadNotes();
+  }
+
+  void _openNotePhotos(NoteItem note, int initialIndex) {
+    if (_imagesDir == null || note.imageFileNames.isEmpty) return;
+    final files = note.imageFileNames
+        .map((n) => File('${_imagesDir!.path}${Platform.pathSeparator}$n'))
+        .toList();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => NotePhotoGalleryScreen(
+          title: note.title,
+          files: files,
+          initialIndex: initialIndex,
+        ),
+      ),
+    );
   }
 
   String _formatDate(DateTime dt) {
@@ -126,67 +163,76 @@ class _NotesScreenState extends State<NotesScreen> {
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
-          title: const Text(
-            'Ghi chú xưởng dệt',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          centerTitle: false,
-          actions: [
-            if (_notes.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color.fromRGBO(249, 115, 22, 0.14),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${_notes.length} ghi chú',
-                      style: const TextStyle(
-                        color: AppTheme.orangeAccent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
+          title: Row(
+            children: [
+              const Flexible(
+                child: Text(
+                  'Ghi chú xưởng dệt',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (_notes.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.orangeAccent.withAlpha(32),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${_notes.length}',
+                    style: TextStyle(
+                      color: AppTheme.orangeAccent,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-              ),
-          ],
-        ),
-        floatingActionButton: Padding(
-          padding: const EdgeInsets.only(bottom: 74),
-          child: GradientPillButton(
-            label: 'Thêm ghi chú',
-            icon: Icons.edit_note_rounded,
-            gradient: AppTheme.noteGradient,
-            onPressed: () => _openForm(),
+              ],
+            ],
           ),
+          centerTitle: false,
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: GradientPillButton(
+                label: 'Thêm ghi chú',
+                icon: Icons.edit_note_rounded,
+                gradient: AppTheme.noteGradient,
+                compact: true,
+                onPressed: () => _openForm(),
+              ),
+            ),
+          ],
         ),
         body: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: TextField(
-                controller: _searchController,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Tìm nhanh ghi chú (có dấu hoặc không dấu)...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _query.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear_rounded),
-                          onPressed: () => _searchController.clear(),
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: isDark ? const Color(0xFF162033) : Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              child: LiquidGlassSurface(
+                enableBlur: true,
+                borderRadius: 17,
+                tintColor: AppTheme.orangeAccent,
+                child: TextField(
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Tìm nhanh ghi chú (có dấu hoặc không dấu)...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    fillColor: Colors.transparent,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    suffixIcon: _query.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded),
+                            onPressed: () => _searchController.clear(),
+                          )
+                        : null,
                   ),
                 ),
               ),
@@ -203,7 +249,7 @@ class _NotesScreenState extends State<NotesScreen> {
                               children: [
                                 Container(
                                   padding: const EdgeInsets.all(20),
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
                                     gradient: AppTheme.noteGradient,
                                     shape: BoxShape.circle,
                                   ),
@@ -222,7 +268,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'Ghi lại thông số máy, lưu ý ca làm, công thức hay dùng để tra cứu nhanh bất cứ lúc nào.',
+                                  'Ghi lại thông số máy, đính kèm ảnh chụp thực tế để tra cứu nhanh bất cứ lúc nào.',
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
@@ -250,7 +296,7 @@ class _NotesScreenState extends State<NotesScreen> {
                             )
                           : ListView.separated(
                               padding:
-                                  const EdgeInsets.fromLTRB(16, 4, 16, 148),
+                                  const EdgeInsets.fromLTRB(16, 4, 16, 108),
                               itemCount: items.length,
                               separatorBuilder: (context, index) =>
                                   const SizedBox(height: 12),
@@ -258,13 +304,16 @@ class _NotesScreenState extends State<NotesScreen> {
                                 final note = items[index];
                                 final palette =
                                     NotePalette.byIndex(note.colorIndex);
+                                final hasPhotos =
+                                    note.imageFileNames.isNotEmpty &&
+                                        _imagesDir != null;
 
                                 return Card(
                                   color:
                                       isDark ? palette.darkBg : palette.lightBg,
                                   elevation: 0,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(18),
+                                    borderRadius: BorderRadius.circular(20),
                                     side: BorderSide(
                                       color: Color.fromRGBO(
                                         (palette.accent.r * 255).round(),
@@ -275,10 +324,10 @@ class _NotesScreenState extends State<NotesScreen> {
                                     ),
                                   ),
                                   child: InkWell(
-                                    borderRadius: BorderRadius.circular(18),
+                                    borderRadius: BorderRadius.circular(20),
                                     onTap: () => _openForm(note),
                                     child: Padding(
-                                      padding: const EdgeInsets.all(16),
+                                      padding: const EdgeInsets.all(15),
                                       child: Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
@@ -353,26 +402,110 @@ class _NotesScreenState extends State<NotesScreen> {
                                                   ?.copyWith(height: 1.45),
                                             ),
                                           ],
+                                          if (hasPhotos) ...[
+                                            const SizedBox(height: 10),
+                                            SizedBox(
+                                              height: 78,
+                                              child: ListView.separated(
+                                                scrollDirection:
+                                                    Axis.horizontal,
+                                                itemCount:
+                                                    note.imageFileNames.length,
+                                                separatorBuilder:
+                                                    (context, imgIdx) =>
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                itemBuilder: (context, imgIdx) {
+                                                  final imgFile = File(
+                                                    '${_imagesDir!.path}${Platform.pathSeparator}${note.imageFileNames[imgIdx]}',
+                                                  );
+                                                  return GestureDetector(
+                                                    onTap: () =>
+                                                        _openNotePhotos(
+                                                      note,
+                                                      imgIdx,
+                                                    ),
+                                                    child: ClipRRect(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        12,
+                                                      ),
+                                                      child: CachedFileThumb(
+                                                        file: imgFile,
+                                                        width: 78,
+                                                        height: 78,
+                                                        fallback: Container(
+                                                          width: 78,
+                                                          height: 78,
+                                                          color: Colors.black12,
+                                                          child: const Icon(
+                                                            Icons
+                                                                .broken_image_outlined,
+                                                            size: 20,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                          ],
                                           const SizedBox(height: 10),
-                                          Row(
+                                          Wrap(
+                                            spacing: 8,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
                                             children: [
-                                              if (note.isPinned) ...[
-                                                Icon(
-                                                  Icons.star_rounded,
-                                                  size: 14,
-                                                  color: palette.accent,
+                                              if (note.isPinned)
+                                                Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      Icons.star_rounded,
+                                                      size: 14,
+                                                      color: palette.accent,
+                                                    ),
+                                                    const SizedBox(width: 3),
+                                                    Text(
+                                                      'Đã ghim',
+                                                      style: theme
+                                                          .textTheme.labelSmall
+                                                          ?.copyWith(
+                                                        color: palette.accent,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  'Đã ghim • ',
-                                                  style: theme
-                                                      .textTheme.labelSmall
-                                                      ?.copyWith(
-                                                    color: palette.accent,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
+                                              if (note
+                                                  .imageFileNames.isNotEmpty)
+                                                Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      Icons
+                                                          .photo_camera_outlined,
+                                                      size: 13,
+                                                      color: palette.accent,
+                                                    ),
+                                                    const SizedBox(width: 3),
+                                                    Text(
+                                                      '${note.imageFileNames.length} ảnh',
+                                                      style: theme
+                                                          .textTheme.labelSmall
+                                                          ?.copyWith(
+                                                        color: palette.accent,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
-                                              ],
                                               Text(
                                                 _formatDate(note.updatedAt),
                                                 style: theme

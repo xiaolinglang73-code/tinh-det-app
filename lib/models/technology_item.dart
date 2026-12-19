@@ -1,3 +1,5 @@
+import '../utils/vietnamese_search.dart';
+
 class TechnologyItem {
   final String id;
   final String name;
@@ -11,7 +13,7 @@ class TechnologyItem {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  const TechnologyItem({
+  TechnologyItem({
     required this.id,
     required this.name,
     required this.note,
@@ -21,6 +23,9 @@ class TechnologyItem {
     required this.createdAt,
     required this.updatedAt,
   });
+
+  late final String normalizedName = VietnameseSearch.normalize(name);
+  late final String normalizedMeta = VietnameseSearch.normalize('$tag $note');
 
   TechnologyItem copyWith({
     String? id,

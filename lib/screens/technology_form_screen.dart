@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +9,8 @@ import '../services/camera_permission_service.dart';
 import '../services/technology_storage.dart';
 import '../theme/app_theme.dart';
 import '../widgets/modern_controls.dart';
+import '../widgets/photo_attachment_tile.dart';
+import '../widgets/zoomable_photo_gallery.dart';
 import 'tech_camera_screen.dart';
 
 class TechnologyFormScreen extends StatefulWidget {
@@ -181,16 +184,46 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
     }
   }
 
+  List<File> _currentImageFiles() {
+    final list = <File>[];
+    if (_imagesDir != null) {
+      for (final name in _retainedFileNames) {
+        list.add(File('${_imagesDir!.path}${Platform.pathSeparator}$name'));
+      }
+    }
+    for (final path in _newImagePaths) {
+      list.add(File(path));
+    }
+    return list;
+  }
+
+  void _openPreview(int initialIndex) {
+    final files = _currentImageFiles();
+    if (files.isEmpty || initialIndex >= files.length) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ZoomablePhotoGallery(
+          title: _nameController.text.trim().isEmpty
+              ? 'Xem thử ảnh công nghệ'
+              : _nameController.text.trim(),
+          files: files,
+          initialIndex: initialIndex,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final totalImages = _retainedFileNames.length + _newImagePaths.length;
-    final cardBg = isDark ? const Color(0xFF131C2E) : Colors.white;
+    final cardBg = isDark ? const Color(0xFF1A2232) : Colors.white;
     final borderColor = isDark
-        ? const Color.fromRGBO(255, 255, 255, 0.08)
-        : const Color.fromRGBO(15, 23, 42, 0.06);
+        ? const Color(0xFF283246)
+        : const Color(0xFFE3E7F0);
+    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 40;
 
     return AdaptivePhoneFrame(
       child: GestureDetector(
@@ -204,7 +237,7 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                 _isEditing ? 'Sửa công nghệ' : 'Lưu công nghệ mới',
                 style: const TextStyle(
                   fontSize: 20,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               actions: [
@@ -217,17 +250,19 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                   },
                   icon: Icon(
                     _isPinned ? Icons.star_rounded : Icons.star_border_rounded,
-                    color: _isPinned ? const Color(0xFFF59E0B) : null,
-                    size: 25,
+                    color: _isPinned ? AppTheme.amberAccent : null,
+                    size: 24,
                   ),
                 ),
                 const SizedBox(width: 4),
               ],
             ),
-            body: Form(
-              key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+            body: Stack(
+              children: [
+                Form(
+                  key: _formKey,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
                 children: [
                   // KHỐI 1: Dải ảnh công nghệ gọn gàng (Compact Filmstrip)
                   Container(
@@ -274,7 +309,7 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style:
                                           theme.textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ),
@@ -289,7 +324,7 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: totalImages > 0
-                                    ? const Color.fromRGBO(139, 92, 246, 0.14)
+                                    ? AppTheme.violetAccent.withAlpha(32)
                                     : (isDark
                                         ? const Color(0xFF1E293B)
                                         : const Color(0xFFF1F5F9)),
@@ -379,100 +414,24 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                                   );
                                 }
 
-                                return SizedBox(
-                                  width: 104,
-                                  height: 104,
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(16),
-                                        child: file != null
-                                            ? Image.file(
-                                                file,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (context, error,
-                                                        stackTrace) =>
-                                                    Container(
-                                                  color: colorScheme
-                                                      .surfaceContainerHighest,
-                                                  child: const Icon(
-                                                    Icons.broken_image_outlined,
-                                                  ),
-                                                ),
-                                              )
-                                            : Container(
-                                                color: colorScheme
-                                                    .surfaceContainerHighest,
-                                              ),
-                                      ),
-                                      if (imgIdx == 0)
-                                        Positioned(
-                                          left: 6,
-                                          bottom: 6,
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: const Color.fromRGBO(
-                                                0,
-                                                0,
-                                                0,
-                                                0.62,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                            ),
-                                            child: const Text(
-                                              'Bìa',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      Positioned(
-                                        top: 5,
-                                        right: 5,
-                                        child: GestureDetector(
-                                          onTap: () {
-                                            setState(() {
-                                              if (isExisting) {
-                                                _retainedFileNames
-                                                    .removeAt(imgIdx);
-                                              } else {
-                                                _newImagePaths.removeAt(
-                                                  imgIdx -
-                                                      _retainedFileNames.length,
-                                                );
-                                              }
-                                            });
-                                          },
-                                          child: Container(
-                                            padding: const EdgeInsets.all(4),
-                                            decoration: const BoxDecoration(
-                                              color: Color.fromRGBO(
-                                                0,
-                                                0,
-                                                0,
-                                                0.65,
-                                              ),
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: const Icon(
-                                              Icons.close_rounded,
-                                              color: Colors.white,
-                                              size: 14,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                return PhotoAttachmentTile(
+                                  file: file,
+                                  size: 104,
+                                  borderRadius: 16,
+                                  badgeLabel: imgIdx == 0 ? 'Bìa' : null,
+                                  onTap: () => _openPreview(imgIdx),
+                                  onRemove: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() {
+                                      if (isExisting) {
+                                        _retainedFileNames.removeAt(imgIdx);
+                                      } else {
+                                        _newImagePaths.removeAt(
+                                          imgIdx - _retainedFileNames.length,
+                                        );
+                                      }
+                                    });
+                                  },
                                 );
                               },
                             ),
@@ -591,6 +550,20 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                   ),
                 ],
               ),
+            ),
+                if (isKeyboardOpen)
+                  Positioned(
+                    right: 14,
+                    bottom: 10,
+                    child: GradientPillButton(
+                      label: 'Xong',
+                      icon: Icons.keyboard_hide_rounded,
+                      gradient: AppTheme.techGradient,
+                      compact: true,
+                      onPressed: () => FocusScope.of(context).unfocus(),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -741,7 +714,9 @@ class _MiniAddPhotoTile extends StatelessWidget {
               size: 22,
               color: isAccent
                   ? Colors.white
-                  : (isDark ? const Color(0xFFC4B5FD) : AppTheme.violetAccent),
+                  : (isDark
+                        ? Color.lerp(AppTheme.violetAccent, Colors.white, 0.45)
+                        : AppTheme.violetAccent),
             ),
             const SizedBox(height: 6),
             Text(

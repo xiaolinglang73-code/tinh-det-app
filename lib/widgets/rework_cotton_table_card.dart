@@ -1,78 +1,100 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Bảng quy định "Công nghệ chạy lại lấy bông kết" (USTER & zent,zen+).
+import '../theme/app_theme.dart';
+import 'liquid_glass.dart';
+
+class _ReworkRowSpec {
+  final String channel;
+  final String lengthLabel;
+  final String above20;
+  final String below20;
+
+  const _ReworkRowSpec({
+    required this.channel,
+    this.lengthLabel = '',
+    required this.above20,
+    required this.below20,
+  });
+}
+
+/// Bảng quy định "Công nghệ chạy lại lấy bông kết" (USTER & zent,zen+)
+/// thiết kế vừa khít chiều ngang màn hình iPhone — xem rõ toàn bộ ngay lập tức,
+/// không cần lướt ngang.
 class ReworkCottonTableCard extends StatelessWidget {
   const ReworkCottonTableCard({super.key});
 
-  static const LinearGradient _tableGradient = LinearGradient(
-    colors: [Color(0xFFF59E0B), Color(0xFFEF4444)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const List<String> _usterHeaders = [
-    'NSL1',
-    'NSL2',
-    'NSL3',
-    'NSL4',
-    'NSL5',
-    'T1',
-    'T2',
-    'T3',
-    'H',
+  static const List<_ReworkRowSpec> _usterRows = [
+    _ReworkRowSpec(
+      channel: 'NSL1',
+      lengthLabel: '0.4cm',
+      above20: '20%',
+      below20: '30%',
+    ),
+    _ReworkRowSpec(
+      channel: 'NSL2',
+      lengthLabel: '1cm',
+      above20: '20%',
+      below20: '30%',
+    ),
+    _ReworkRowSpec(
+      channel: 'NSL3',
+      lengthLabel: '2cm',
+      above20: '5%',
+      below20: '10%',
+    ),
+    _ReworkRowSpec(
+      channel: 'NSL4',
+      lengthLabel: '10cm',
+      above20: '3%',
+      below20: '5%',
+    ),
+    _ReworkRowSpec(
+      channel: 'NSL5',
+      lengthLabel: '120cm',
+      above20: '1%',
+      below20: '1%',
+    ),
+    _ReworkRowSpec(
+      channel: 'T1',
+      lengthLabel: '3cm',
+      above20: '1%',
+      below20: '1%',
+    ),
+    _ReworkRowSpec(
+      channel: 'T2',
+      lengthLabel: '12cm',
+      above20: '1%',
+      below20: '1%',
+    ),
+    _ReworkRowSpec(
+      channel: 'T3',
+      lengthLabel: '120cm',
+      above20: '0%',
+      below20: '0%',
+    ),
+    _ReworkRowSpec(
+      channel: 'H',
+      above20: '0.1%',
+      below20: '0.1%',
+    ),
   ];
 
-  static const List<String> _usterLengths = [
-    '0.4cm',
-    '1cm',
-    '2cm',
-    '10cm',
-    '120cm',
-    '3cm',
-    '12cm',
-    '120cm',
-    '',
+  static const List<_ReworkRowSpec> _zentRows = [
+    _ReworkRowSpec(channel: 'N', above20: '0.3', below20: '0.5'),
+    _ReworkRowSpec(channel: 'DS', above20: '0.03', below20: '0.05'),
+    _ReworkRowSpec(channel: 'SFI/D', above20: '1%', below20: '1%'),
   ];
-
-  static const List<String> _usterAbove20 = [
-    '20%',
-    '20%',
-    '5%',
-    '3%',
-    '1%',
-    '1%',
-    '1%',
-    '0%',
-    '0.1%',
-  ];
-
-  static const List<String> _usterBelow20 = [
-    '30%',
-    '30%',
-    '10%',
-    '5%',
-    '1%',
-    '1%',
-    '1%',
-    '0%',
-    '0.1%',
-  ];
-
-  static const List<String> _zentAbove20 = ['0.3', '0.03', '1%'];
-  static const List<String> _zentBelow20 = ['0.5', '0.05', '1%'];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final reworkAccent = AppTheme.reworkGradient.colors.first;
+    final zentAccent = AppTheme.primaryBlue;
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
+    return LiquidGlassSurface(
+      borderRadius: 24,
+      tintColor: reworkAccent,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -83,12 +105,17 @@ class ReworkCottonTableCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    gradient: _tableGradient,
-                    borderRadius: BorderRadius.circular(14),
+                    gradient: AppTheme.reworkGradient,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: const Color.fromRGBO(255, 255, 255, 0.34),
+                      width: 0.85,
+                    ),
                   ),
                   child: const Icon(
                     Icons.table_chart_rounded,
                     color: Colors.white,
+                    size: 22,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -99,15 +126,13 @@ class ReworkCottonTableCard extends StatelessWidget {
                       Text(
                         'Công nghệ chạy lại lấy bông kết',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '← Vuốt ngang xem đầy đủ các cột →',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        'Theo công nghệ chạy sợi giảm xuống như quy định',
+                        style: theme.textTheme.bodySmall,
                       ),
                     ],
                   ),
@@ -115,314 +140,297 @@ class ReworkCottonTableCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: _buildFullReferenceTable(isDark),
+
+            // Phần 1: Bảng USTER (gồm tất cả 9 chỉ tiêu vừa khít chiều ngang)
+            _SectionHeader(
+              title: 'USTER',
+              badgeColor: reworkAccent,
+              isDark: isDark,
+            ),
+            const SizedBox(height: 8),
+            _CompactThreeColumnTable(
+              rows: _usterRows,
+              isDark: isDark,
+              accentColor: reworkAccent,
+              mergedLastColumn: true,
+            ),
+
+            const SizedBox(height: 18),
+
+            // Phần 2: Bảng zent,zen+ (gồm N, DS, SFI/D vừa khít chiều ngang)
+            _SectionHeader(
+              title: 'zent,zen+',
+              badgeColor: zentAccent,
+              isDark: isDark,
+            ),
+            const SizedBox(height: 8),
+            _CompactThreeColumnTable(
+              rows: _zentRows,
+              isDark: isDark,
+              accentColor: zentAccent,
+              mergedLastColumn: true,
             ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildFullReferenceTable(bool isDark) {
-    final borderColor =
-        isDark ? const Color(0xFF334155) : const Color(0xFF94A3B8);
-    final headerBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    final subHeaderBg =
-        isDark ? const Color(0xFF172133) : const Color(0xFFF1F5F9);
-    final normalBg = isDark ? const Color(0xFF0F172A) : Colors.white;
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final Color badgeColor;
+  final bool isDark;
 
-    const colTypeW = 86.0;
-    const colCountW = 152.0;
-    const colNoteW = 136.0;
-    const colValW = 62.0;
-    const rowH = 44.0;
+  const _SectionHeader({
+    required this.title,
+    required this.badgeColor,
+    required this.isDark,
+  });
 
-    Widget cell(
-      String text, {
-      required double width,
-      required double height,
-      Color? bg,
-      bool bold = false,
-      double fontSize = 12,
-    }) {
-      return Container(
-        width: width,
-        height: height,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        decoration: BoxDecoration(
-          color: bg ?? normalBg,
-          border: Border.all(color: borderColor, width: 0.6),
-        ),
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: fontSize,
-            fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+  @override
+  Widget build(BuildContext context) {
+    final bg = Color.fromRGBO(
+      (badgeColor.r * 255).round(),
+      (badgeColor.g * 255).round(),
+      (badgeColor.b * 255).round(),
+      isDark ? 0.20 : 0.10,
+    );
+    final fg = isDark ? Color.lerp(badgeColor, Colors.white, 0.35)! : badgeColor;
+
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.1,
+              color: fg,
+            ),
           ),
         ),
-      );
-    }
+      ],
+    );
+  }
+}
+
+class _CompactThreeColumnTable extends StatelessWidget {
+  final List<_ReworkRowSpec> rows;
+  final bool isDark;
+  final Color accentColor;
+  final bool mergedLastColumn;
+
+  const _CompactThreeColumnTable({
+    required this.rows,
+    required this.isDark,
+    required this.accentColor,
+    this.mergedLastColumn = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = isDark
+        ? const Color.fromRGBO(255, 255, 255, 0.14)
+        : Theme.of(context).colorScheme.outlineVariant;
+    final headerBg = isDark
+        ? AppTheme.spec.darkTintSurface.withValues(alpha: 0.90)
+        : Color.fromRGBO(
+            (accentColor.r * 255).round(),
+            (accentColor.g * 255).round(),
+            (accentColor.b * 255).round(),
+            0.09,
+          );
+    final headerTextColor = isDark
+        ? Color.lerp(accentColor, Colors.white, 0.42)!
+        : accentColor;
+    final oddBg = isDark
+        ? AppTheme.spec.darkScaffoldBg.withValues(alpha: 0.72)
+        : Colors.white.withValues(alpha: 0.72);
+    final evenBg = isDark
+        ? AppTheme.spec.darkTintSurface.withValues(alpha: 0.56)
+        : AppTheme.spec.lightTintSurface.withValues(alpha: 0.42);
+    final secondaryColor =
+        isDark ? AppTheme.iosSecondaryLabelDark : AppTheme.iosSecondaryLabelLight;
 
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: borderColor, width: 1.0),
-        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: borderColor, width: 0.9),
+        borderRadius: BorderRadius.circular(14),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Hàng tiêu đề USTER (2 dòng: tên kênh + chiều dài)
-          Row(
-            children: [
-              cell(
-                'Loại hình',
-                width: colTypeW,
-                height: rowH * 2,
-                bg: headerBg,
-                bold: true,
-              ),
-              cell(
-                'Chỉ số',
-                width: colCountW + colNoteW,
-                height: rowH * 2,
-                bg: headerBg,
-                bold: true,
-              ),
-              for (var i = 0; i < _usterHeaders.length; i++)
-                Column(
-                  children: [
-                    cell(
-                      _usterHeaders[i],
-                      width: colValW,
-                      height: rowH,
-                      bg: headerBg,
-                      bold: true,
+          // Hàng tiêu đề gọn 3 cột
+          Container(
+            color: headerBg,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: Text(
+                    'Chỉ tiêu',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: headerTextColor,
                     ),
-                    cell(
-                      _usterLengths[i],
-                      width: colValW,
-                      height: rowH,
-                      bg: subHeaderBg,
-                      bold: true,
-                      fontSize: 11,
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    children: [
+                      Text(
+                        '≥ 20',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: headerTextColor,
+                        ),
+                      ),
+                      Text(
+                        '20 trở lên',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: secondaryColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    children: [
+                      Text(
+                        '< 20',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: headerTextColor,
+                        ),
+                      ),
+                      Text(
+                        'dưới 20',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: secondaryColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          for (var i = 0; i < rows.length; i++) ...[
+            Container(
+              color: i.isEven ? oddBg : evenBg,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: null,
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 4,
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      children: [
+                        Text(
+                          rows[i].channel,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (rows[i].lengthLabel.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF253046)
+                                  : const Color(0xFFEEF2F7),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              rows[i].lengthLabel,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: secondaryColor,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (mergedLastColumn &&
+                      i == rows.length - 1 &&
+                      rows[i].above20 == rows[i].below20)
+                    Expanded(
+                      flex: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${rows[i].above20}  (chung mọi chỉ số)',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? const Color(0xFFE2E8F0)
+                                : const Color(0xFF3A3A3C),
+                          ),
+                        ),
+                      ),
+                    )
+                  else ...[
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        rows[i].above20,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        rows[i].below20,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ],
-                ),
-            ],
-          ),
-
-          // Phần thân bảng: 5 hàng (2 hàng USTER + 3 hàng zent,zen+)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Cột 1 & 2: Loại hình + Chỉ số
-              Column(
-                children: [
-                  Row(
-                    children: [
-                      cell(
-                        'USTER',
-                        width: colTypeW,
-                        height: rowH * 2,
-                        bg: subHeaderBg,
-                        bold: true,
-                      ),
-                      Column(
-                        children: [
-                          cell(
-                            'chỉ số 20 trở lên',
-                            width: colCountW,
-                            height: rowH,
-                          ),
-                          cell(
-                            'chỉ số dưới 20 trở xuống',
-                            width: colCountW,
-                            height: rowH,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      cell(
-                        'zent,zen+',
-                        width: colTypeW,
-                        height: rowH * 3,
-                        bg: subHeaderBg,
-                        bold: true,
-                      ),
-                      Column(
-                        children: [
-                          cell(
-                            'chỉ số',
-                            width: colCountW,
-                            height: rowH,
-                            bg: headerBg,
-                            bold: true,
-                          ),
-                          cell(
-                            'chỉ số 20 trở lên',
-                            width: colCountW,
-                            height: rowH,
-                          ),
-                          cell(
-                            'chỉ số dưới 20 trở xuống',
-                            width: colCountW,
-                            height: rowH,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
                 ],
               ),
-
-              // Cột 3 gộp dọc 5 hàng: ghi chú quy định giảm
-              cell(
-                'Theo công nghệ chạy sợi giảm xuống như qui định sau:',
-                width: colNoteW,
-                height: rowH * 5,
-                bg: subHeaderBg,
-                bold: true,
-                fontSize: 12,
-              ),
-
-              // Cột 4..12: Giá trị USTER & zent,zen+
-              Column(
-                children: [
-                  // 2 hàng USTER (cột H gộp 2 hàng)
-                  Row(
-                    children: [
-                      Column(
-                        children: [
-                          Row(
-                            children: [
-                              for (var i = 0; i < 8; i++)
-                                cell(
-                                  _usterAbove20[i],
-                                  width: colValW,
-                                  height: rowH,
-                                ),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              for (var i = 0; i < 8; i++)
-                                cell(
-                                  _usterBelow20[i],
-                                  width: colValW,
-                                  height: rowH,
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      cell(
-                        '0.1%',
-                        width: colValW,
-                        height: rowH * 2,
-                      ),
-                    ],
-                  ),
-
-                  // Hàng tiêu đề con zent,zen+: N | DS | (6 ô trống) | SFI/D
-                  Row(
-                    children: [
-                      cell(
-                        'N',
-                        width: colValW,
-                        height: rowH,
-                        bg: headerBg,
-                        bold: true,
-                      ),
-                      cell(
-                        'DS',
-                        width: colValW,
-                        height: rowH,
-                        bg: headerBg,
-                        bold: true,
-                      ),
-                      for (var i = 0; i < 6; i++)
-                        cell(
-                          '',
-                          width: colValW,
-                          height: rowH,
-                          bg: headerBg,
-                        ),
-                      cell(
-                        'SFI/D',
-                        width: colValW,
-                        height: rowH,
-                        bg: headerBg,
-                        bold: true,
-                      ),
-                    ],
-                  ),
-
-                  // 2 hàng dữ liệu zent,zen+ (cột SFI/D gộp 2 hàng)
-                  Row(
-                    children: [
-                      Column(
-                        children: [
-                          Row(
-                            children: [
-                              cell(
-                                _zentAbove20[0],
-                                width: colValW,
-                                height: rowH,
-                              ),
-                              cell(
-                                _zentAbove20[1],
-                                width: colValW,
-                                height: rowH,
-                              ),
-                              for (var i = 0; i < 6; i++)
-                                cell(
-                                  '',
-                                  width: colValW,
-                                  height: rowH,
-                                ),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              cell(
-                                _zentBelow20[0],
-                                width: colValW,
-                                height: rowH,
-                              ),
-                              cell(
-                                _zentBelow20[1],
-                                width: colValW,
-                                height: rowH,
-                              ),
-                              for (var i = 0; i < 6; i++)
-                                cell(
-                                  '',
-                                  width: colValW,
-                                  height: rowH,
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      cell(
-                        '1%',
-                        width: colValW,
-                        height: rowH * 2,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+            if (i < rows.length - 1)
+              Divider(height: 0.7, thickness: 0.7, color: borderColor),
+          ],
         ],
       ),
     );

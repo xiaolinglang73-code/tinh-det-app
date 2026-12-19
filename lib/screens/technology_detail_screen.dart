@@ -5,7 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../models/technology_item.dart';
 import '../services/technology_storage.dart';
 import '../theme/app_theme.dart';
+import '../widgets/liquid_glass.dart';
 import '../widgets/modern_controls.dart';
+import '../widgets/zoomable_photo_gallery.dart';
+import 'ai_chat_screen.dart';
 import 'technology_form_screen.dart';
 
 class TechnologyDetailScreen extends StatefulWidget {
@@ -25,19 +28,39 @@ class TechnologyDetailScreen extends StatefulWidget {
 class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
   late TechnologyItem _item;
   late PageController _pageController;
+  late List<ZoomablePhotoController> _previewZoomControllers;
   int _currentPage = 0;
+
+  final Set<int> _previewPointers = {};
+  bool _isPreviewZoomed = false;
 
   @override
   void initState() {
     super.initState();
     _item = widget.item;
     _pageController = PageController();
+    _previewZoomControllers = List.generate(
+      _item.imageFileNames.length,
+      (_) => ZoomablePhotoController(),
+    );
   }
 
   @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
+  }
+
+  bool get _lockPreviewScroll =>
+      _isPreviewZoomed || _previewPointers.length >= 2;
+
+  ZoomablePhotoController? get _activePreviewZoomController {
+    if (_previewZoomControllers.isEmpty ||
+        _currentPage < 0 ||
+        _currentPage >= _previewZoomControllers.length) {
+      return null;
+    }
+    return _previewZoomControllers[_currentPage];
   }
 
   File _resolveFile(String fileName) {
@@ -55,6 +78,11 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
       setState(() {
         _item = updated;
         _currentPage = 0;
+        _isPreviewZoomed = false;
+        _previewZoomControllers = List.generate(
+          updated.imageFileNames.length,
+          (_) => ZoomablePhotoController(),
+        );
       });
       if (_pageController.hasClients) {
         _pageController.jumpToPage(0);
@@ -96,13 +124,40 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
   void _openFullScreenPhoto(int initialIndex) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => _FullScreenImageGallery(
+        builder: (_) => ZoomablePhotoGallery(
           title: _item.name,
           files: _item.imageFileNames.map(_resolveFile).toList(),
           initialIndex: initialIndex,
         ),
       ),
     );
+  }
+
+  void _openAiCompare() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AiChatScreen(
+          initialTechnology: _item,
+          initialTechImagesDir: widget.imagesDir,
+        ),
+      ),
+    );
+  }
+
+  void _onPreviewPointerDown(PointerDownEvent event) {
+    final wasLocked = _lockPreviewScroll;
+    _previewPointers.add(event.pointer);
+    if (!wasLocked && _lockPreviewScroll && mounted) {
+      setState(() {});
+    }
+  }
+
+  void _onPreviewPointerUpOrCancel(int pointerId) {
+    final wasLocked = _lockPreviewScroll;
+    _previewPointers.remove(pointerId);
+    if (wasLocked && !_lockPreviewScroll && mounted) {
+      setState(() {});
+    }
   }
 
   String _formatDate(DateTime dt) {
@@ -160,52 +215,73 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
             ],
           ),
           body: ListView(
+            physics: _lockPreviewScroll
+                ? const NeverScrollableScrollPhysics()
+                : null,
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
             children: [
-              // Khung ảnh bo góc gọn sang trọng
+              // Khung ảnh bo góc gọn sang trọng: hỗ trợ chụm phóng to mọi góc tại chỗ
+              // hoặc chạm 1 lần để mở trình xem toàn màn hình.
               if (imageCount > 0)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(22),
                   child: Stack(
                     children: [
                       SizedBox(
-                        height: 310,
+                        height: 330,
                         width: double.infinity,
-                        child: PageView.builder(
-                          controller: _pageController,
-                          itemCount: imageCount,
-                          onPageChanged: (idx) {
-                            setState(() {
-                              _currentPage = idx;
-                            });
-                          },
-                          itemBuilder: (context, index) {
-                            final file =
-                                _resolveFile(_item.imageFileNames[index]);
-                            return GestureDetector(
-                              onTap: () => _openFullScreenPhoto(index),
-                              child: Container(
+                        child: Listener(
+                          onPointerDown: _onPreviewPointerDown,
+                          onPointerUp: (e) =>
+                              _onPreviewPointerUpOrCancel(e.pointer),
+                          onPointerCancel: (e) =>
+                              _onPreviewPointerUpOrCancel(e.pointer),
+                          child: PageView.builder(
+                            controller: _pageController,
+                            physics: (_lockPreviewScroll || imageCount <= 1)
+                                ? const NeverScrollableScrollPhysics()
+                                : const BouncingScrollPhysics(),
+                            itemCount: imageCount,
+                            onPageChanged: (idx) {
+                              final prev = _currentPage;
+                              setState(() {
+                                _currentPage = idx;
+                                _isPreviewZoomed = false;
+                              });
+                              if (prev != idx &&
+                                  prev >= 0 &&
+                                  prev < _previewZoomControllers.length) {
+                                _previewZoomControllers[prev].reset();
+                              }
+                            },
+                            itemBuilder: (context, index) {
+                              final file =
+                                  _resolveFile(_item.imageFileNames[index]);
+                              return Container(
                                 color: const Color(0xFF0B1120),
-                                child: InteractiveViewer(
-                                  minScale: 1.0,
-                                  maxScale: 4.0,
-                                  child: Center(
-                                    child: Image.file(
-                                      file,
-                                      fit: BoxFit.contain,
-                                      errorBuilder:
-                                          (context, error, stackTrace) =>
-                                              const Icon(
-                                        Icons.broken_image_outlined,
-                                        color: Colors.white54,
-                                        size: 56,
-                                      ),
-                                    ),
-                                  ),
+                                child: ZoomablePhotoView(
+                                  file: file,
+                                  controller: _previewZoomControllers[index],
+                                  maxScale: 12.0,
+                                  emptyIconSize: 56,
+                                  enableDoubleTapZoom: false,
+                                  onTap: _isPreviewZoomed
+                                      ? null
+                                      : () => _openFullScreenPhoto(index),
+                                  onZoomStateChanged: (zoomed) {
+                                    if (index != _currentPage || !mounted) {
+                                      return;
+                                    }
+                                    if (_isPreviewZoomed != zoomed) {
+                                      setState(() {
+                                        _isPreviewZoomed = zoomed;
+                                      });
+                                    }
+                                  },
                                 ),
-                              ),
-                            );
-                          },
+                              );
+                            },
+                          ),
                         ),
                       ),
                       if (imageCount > 1)
@@ -231,6 +307,23 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
                             ),
                           ),
                         ),
+                      if (_isPreviewZoomed)
+                        Positioned(
+                          bottom: 12,
+                          left: 12,
+                          child: FilledButton.tonalIcon(
+                            onPressed: () =>
+                                _activePreviewZoomController?.reset(),
+                            icon: const Icon(Icons.fit_screen_rounded, size: 17),
+                            label: const Text('Thu về 1×'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor:
+                                  const Color.fromRGBO(0, 0, 0, 0.68),
+                              foregroundColor: const Color(0xFF7DD3FC),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        ),
                       Positioned(
                         bottom: 12,
                         right: 12,
@@ -252,18 +345,14 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
 
               const SizedBox(height: 14),
 
-              // Thẻ thông tin công nghệ gọn gàng
-              Container(
+              // Thẻ thông tin công nghệ gọn gàng chuẩn Liquid Glass
+              SizedBox(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: theme.brightness == Brightness.dark
-                      ? const Color(0xFF131C2E)
-                      : Colors.white,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: colorScheme.outlineVariant),
-                ),
-                child: Column(
+                child: LiquidGlassSurface(
+                  borderRadius: 22,
+                  tintColor: AppTheme.techGradient.colors.first,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -272,7 +361,7 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
                           child: Text(
                             _item.name,
                             style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -291,7 +380,7 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -306,10 +395,14 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
                           color: colorScheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 5),
-                        Text(
-                          'Cập nhật: ${_formatDate(_item.updatedAt)}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                        Expanded(
+                          child: Text(
+                            'Cập nhật: ${_formatDate(_item.updatedAt)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ],
@@ -326,86 +419,18 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
                   ],
                 ),
               ),
+              ),
+
+              const SizedBox(height: 14),
+              GradientPillButton(
+                label: 'Đối chiếu ảnh máy bằng AI',
+                icon: Icons.auto_awesome_rounded,
+                gradient: AppTheme.aiGradient,
+                onPressed: _openAiCompare,
+              ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _FullScreenImageGallery extends StatefulWidget {
-  final String title;
-  final List<File> files;
-  final int initialIndex;
-
-  const _FullScreenImageGallery({
-    required this.title,
-    required this.files,
-    required this.initialIndex,
-  });
-
-  @override
-  State<_FullScreenImageGallery> createState() =>
-      _FullScreenImageGalleryState();
-}
-
-class _FullScreenImageGalleryState extends State<_FullScreenImageGallery> {
-  late PageController _controller;
-  late int _currentIndex;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentIndex = widget.initialIndex;
-    _controller = PageController(initialPage: widget.initialIndex);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text(
-          widget.files.length > 1
-              ? '${widget.title} (${_currentIndex + 1}/${widget.files.length})'
-              : widget.title,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-      body: PageView.builder(
-        controller: _controller,
-        itemCount: widget.files.length,
-        onPageChanged: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        itemBuilder: (context, index) {
-          return InteractiveViewer(
-            minScale: 0.8,
-            maxScale: 6.0,
-            child: Center(
-              child: Image.file(
-                widget.files[index],
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => const Icon(
-                  Icons.broken_image_outlined,
-                  color: Colors.white54,
-                  size: 64,
-                ),
-              ),
-            ),
-          );
-        },
       ),
     );
   }

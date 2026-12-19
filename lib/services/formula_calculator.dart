@@ -6,6 +6,27 @@ const double kYarnFactorConstant = 583.1;
 /// Hằng số chia để tính trọng lượng khô tiêu chuẩn (Hiệu số sợi / 10.85).
 const double kStandardDryWeightDivisor = 10.85;
 
+/// Hằng số cố định trong công thức tính Curoa dẹt (Tốc độ / 3.15 / (25 hoặc 27) / Xoắn).
+const double kFlatPulleyConstant = 3.15;
+
+/// Độ hồi ẩm quy chuẩn dùng cho công thức sợi lõi: lõi spandex 1.3%, sợi bông 8.5%.
+const double kCoreDenierToTexDivisor = 9.0;
+const double kCoreSpandexRegainPercent = 1.3;
+const double kCottonRegainPercent = 8.5;
+
+/// Số cọc mặc định, tối đa (1..8 cọc) quay mẫu 100m và hệ số quy đổi ẩm thực tế 1.064.
+const int kDefaultSpindlesCount = 6;
+const int kMaxSpindlesCount = 8;
+const double kActualMoistureDivisor = 1.064;
+
+enum FlatPulleyFactor {
+  factor25(25),
+  factor27(27);
+
+  final int divisor;
+  const FlatPulleyFactor(this.divisor);
+}
+
 enum StandardDryWeightInputMode {
   /// Nhập Chỉ số -> Tính Hiệu số sợi (làm tròn 1 số lẻ) -> chia 10.85
   fromYarnCount,
@@ -169,7 +190,187 @@ class CvbResult {
       FormulaCalculator.formatClean(stdDev, maxDecimals: 5);
 }
 
+class FlatPulleyResult {
+  final double speed;
+  final FlatPulleyFactor factor;
+  final double twist;
+  final double rawValue;
+  final double roundedOneDecimal;
+  final double roundedTwoDecimals;
+  final int roundedInteger;
+  final String expression;
+
+  const FlatPulleyResult({
+    required this.speed,
+    required this.factor,
+    required this.twist,
+    required this.rawValue,
+    required this.roundedOneDecimal,
+    required this.roundedTwoDecimals,
+    required this.roundedInteger,
+    required this.expression,
+  });
+
+  String get formattedMain =>
+      FormulaCalculator.formatClean(roundedTwoDecimals, maxDecimals: 2);
+
+  String get formattedOneDecimal =>
+      FormulaCalculator.formatOneDecimal(roundedOneDecimal);
+}
+
+class WeightDeviationResult {
+  final ParsedYarnInput yarnCountInput;
+  final int spindleCount;
+  final double totalSpindlesWeight;
+
+  /// Hiệu số sợi làm tròn 1 số lẻ = round1(583.1 / Chỉ số)
+  final double yarnFactor;
+
+  /// Trọng lượng khô tiêu chuẩn (làm tròn 3 số lẻ) = round3(Hiệu số sợi / 10.85)
+  final double standardDryWeight;
+
+  /// Trọng lượng khô thực tế 1 cọc 100m = Quay N cọc 100m / N / 1.064
+  final double actualDryWeight;
+
+  /// % Trọng lượng chênh lệch = ((actualDryWeight - standardDryWeight) / standardDryWeight) * 100
+  /// (có thể âm, dương hoặc bằng 0)
+  final double deviationPercent;
+  final String expression;
+
+  const WeightDeviationResult({
+    required this.yarnCountInput,
+    required this.spindleCount,
+    required this.totalSpindlesWeight,
+    required this.yarnFactor,
+    required this.standardDryWeight,
+    required this.actualDryWeight,
+    required this.deviationPercent,
+    required this.expression,
+  });
+
+  /// Làm tròn half-up hỗ trợ cả số âm & dương đến [decimals] chữ số thập phân, kèm dấu + nếu > 0.
+  String formatSignedPercent({int decimals = 2}) {
+    final rounded =
+        FormulaCalculator.roundSignedHalfUp(deviationPercent, decimals);
+    if (rounded.abs() < 1e-9) {
+      return '0.${'0' * decimals}';
+    }
+    final sign = rounded > 0 ? '+' : '-';
+    return '$sign${rounded.abs().toStringAsFixed(decimals)}';
+  }
+
+  String get formattedActualDry3 =>
+      FormulaCalculator.formatDecimals(actualDryWeight, 3);
+
+  String get formattedStandardDry3 => standardDryWeight.toStringAsFixed(3);
+}
+
+class CoreYarnFactorResult {
+  final ParsedYarnInput yarnCountInput;
+  final double coreDenier;
+  final double coreDraftRatio;
+
+  /// Hiệu số lõi = Trọng lượng lõi (D) / 9 / Bội số lõi
+  final double coreFactor;
+
+  /// Hiệu số sợi (phần bông) = 583.1 / Chỉ số
+  final double fiberFactor;
+
+  /// Hiệu số bình quân = Hiệu số lõi + Hiệu số sợi
+  final double averageFactor;
+
+  /// Tỉ lệ sợi bông = Hiệu số sợi / Hiệu số bình quân
+  final double cottonRatio;
+
+  /// Tỉ lệ sợi lõi = 1 - Tỉ lệ sợi bông
+  final double coreRatio;
+
+  /// Hồi ẩm lõi (%) = Tỉ lệ sợi lõi × 1.3
+  final double coreMoisture;
+
+  /// Hồi ẩm bông (%) = Tỉ lệ sợi bông × 8.5
+  final double cottonMoisture;
+
+  /// Hồi ẩm bình quân (%) = Hồi ẩm lõi + Hồi ẩm bông
+  final double averageMoisture;
+
+  /// Hệ số chia hồi ẩm = Hồi ẩm bình quân / 10 + 10 (vd: 10.82)
+  final double moistureDivisor;
+
+  /// Trọng lượng khô tiêu chuẩn thực tế = Hiệu số bình quân / Hệ số chia hồi ẩm (vd: 4.653)
+  final double standardDryWeight;
+
+  final String expression;
+
+  const CoreYarnFactorResult({
+    required this.yarnCountInput,
+    required this.coreDenier,
+    required this.coreDraftRatio,
+    required this.coreFactor,
+    required this.fiberFactor,
+    required this.averageFactor,
+    required this.cottonRatio,
+    required this.coreRatio,
+    required this.coreMoisture,
+    required this.cottonMoisture,
+    required this.averageMoisture,
+    required this.moistureDivisor,
+    required this.standardDryWeight,
+    required this.expression,
+  });
+
+  String get formattedCoreFactor => FormulaCalculator.formatOneDecimal(coreFactor);
+  String get formattedFiberFactor => FormulaCalculator.formatOneDecimal(fiberFactor);
+  String get formattedAverageFactor =>
+      FormulaCalculator.formatOneDecimal(averageFactor);
+  String get formattedCoreRatio => FormulaCalculator.formatDecimals(coreRatio, 3);
+  String get formattedCottonRatio =>
+      FormulaCalculator.formatDecimals(cottonRatio, 3);
+  String get formattedCorePercent =>
+      FormulaCalculator.formatOneDecimal(coreRatio * 100);
+  String get formattedCottonPercent =>
+      FormulaCalculator.formatOneDecimal(cottonRatio * 100);
+  String get formattedCoreMoisture =>
+      FormulaCalculator.formatDecimals(coreMoisture, 2);
+  String get formattedCottonMoisture =>
+      FormulaCalculator.formatDecimals(cottonMoisture, 2);
+  String get formattedAverageMoisture =>
+      FormulaCalculator.formatOneDecimal(averageMoisture);
+  String get formattedMoistureDivisor =>
+      FormulaCalculator.formatDecimals(moistureDivisor, 2);
+  String get formattedStandardDryWeight =>
+      FormulaCalculator.formatDecimals(standardDryWeight, 3);
+}
+
+class CoreDraftTableRow {
+  final int denier;
+  final double standardConstant; // 40/9*2.7 = 12 hoặc 70/9*2.7 = 21
+  final double inputReading; // E (11.0..18.3) hoặc L (18.0..25.3)
+  final double dividedByThree; // reading / 3
+  final double draftRatio; // standardConstant / dividedByThree
+
+  const CoreDraftTableRow({
+    required this.denier,
+    required this.standardConstant,
+    required this.inputReading,
+    required this.dividedByThree,
+    required this.draftRatio,
+  });
+
+  String get formattedReading =>
+      FormulaCalculator.formatOneDecimal(inputReading);
+  String get formattedDividedByThree =>
+      FormulaCalculator.formatDecimals(dividedByThree, 2);
+  String get formattedDraftRatio =>
+      FormulaCalculator.formatDecimals(draftRatio, 2);
+}
+
 class FormulaCalculator {
+  /// Làm tròn half-up đúng cho cả số dương và số âm (vd: -1.315 -> -1.32; +1.315 -> +1.32).
+  static double roundSignedHalfUp(double value, int decimals) {
+    if (value >= 0) return roundHalfUp(value, decimals);
+    return -roundHalfUp(value.abs(), decimals);
+  }
   /// Làm tròn half-up (chữ số kế tiếp >= 5 làm tròn lên, < 5 giữ nguyên) đến [decimals] chữ số thập phân.
   static double roundHalfUp(double value, int decimals) {
     var factor = 1.0;
@@ -417,6 +618,182 @@ class FormulaCalculator {
       range: maxVal - minVal,
       expression: expression,
     );
+  }
+
+  /// Tính Curoa dẹt: `Tốc độ / 3.15 / (25 hoặc 27) / Xoắn`.
+  static FlatPulleyResult? calculateFlatPulley({
+    required String rawSpeed,
+    required FlatPulleyFactor factor,
+    required String rawTwist,
+  }) {
+    final speed = parseInput(rawSpeed, allowPlySyntax: false)?.effectiveValue;
+    final twist = parseInput(rawTwist, allowPlySyntax: false)?.effectiveValue;
+    if (speed == null || twist == null) return null;
+
+    final rawValue = speed / kFlatPulleyConstant / factor.divisor / twist;
+    if (!rawValue.isFinite || rawValue <= 0) return null;
+
+    final oneDec = roundHalfUp(rawValue, 1);
+    final twoDec = roundHalfUp(rawValue, 2);
+    final nearestInt = roundHalfUp(rawValue, 0).round();
+
+    final speedStr = formatClean(speed, maxDecimals: 3);
+    final twistStr = formatClean(twist, maxDecimals: 4);
+    final mainStr = formatClean(twoDec, maxDecimals: 2);
+
+    final expression =
+        '$speedStr ÷ $kFlatPulleyConstant ÷ ${factor.divisor} ÷ $twistStr = $mainStr';
+
+    return FlatPulleyResult(
+      speed: speed,
+      factor: factor,
+      twist: twist,
+      rawValue: rawValue,
+      roundedOneDecimal: oneDec,
+      roundedTwoDecimals: twoDec,
+      roundedInteger: nearestInt,
+      expression: expression,
+    );
+  }
+
+  /// Tính Trọng lượng chênh lệch (%) dựa vào Chỉ số, số cọc quay (1..8) và tổng khối lượng N cọc 100m:
+  /// - `TL khô tiêu chuẩn` = làm tròn 3 số lẻ (`làm tròn 1 số lẻ(583.1 / Chỉ số) / 10.85`)
+  /// - `TL khô thực tế` = `Quay N cọc 100m / N / 1.064`
+  /// - `TL chênh lệch (%)` = `((TL khô thực tế - TL khô tiêu chuẩn) / TL khô tiêu chuẩn) * 100`
+  static WeightDeviationResult? calculateWeightDeviation({
+    required String rawYarnCount,
+    required String rawSixSpindlesWeight,
+    int spindleCount = kDefaultSpindlesCount,
+  }) {
+    if (spindleCount < 1 || spindleCount > kMaxSpindlesCount) return null;
+
+    final stdResult = calculateStandardDryWeight(
+      rawInput: rawYarnCount,
+      inputMode: StandardDryWeightInputMode.fromYarnCount,
+    );
+    final totalWeight =
+        parseInput(rawSixSpindlesWeight, allowPlySyntax: false)?.effectiveValue;
+
+    if (stdResult == null || totalWeight == null) return null;
+
+    final stdDry = stdResult.roundedDryWeight;
+    if (stdDry <= 0) return null;
+
+    final actualDry = totalWeight / spindleCount / kActualMoistureDivisor;
+    if (!actualDry.isFinite || actualDry <= 0) return null;
+
+    final deviation = ((actualDry - stdDry) / stdDry) * 100.0;
+    if (!deviation.isFinite) return null;
+
+    final totalStr = formatClean(totalWeight, maxDecimals: 3);
+    final stdStr = stdDry.toStringAsFixed(3);
+    final actualStr = formatClean(actualDry, maxDecimals: 4);
+    final rounded2 = roundSignedHalfUp(deviation, 2);
+    final devStr = rounded2 > 0
+        ? '+${rounded2.toStringAsFixed(2)}'
+        : rounded2.toStringAsFixed(2);
+
+    final expression =
+        '(($totalStr ÷ $spindleCount ÷ 1.064) − $stdStr) ÷ $stdStr × 100 = ($actualStr − $stdStr) ÷ $stdStr × 100 = $devStr%';
+
+    return WeightDeviationResult(
+      yarnCountInput: stdResult.input,
+      spindleCount: spindleCount,
+      totalSpindlesWeight: totalWeight,
+      yarnFactor: stdResult.yarnFactorUsed,
+      standardDryWeight: stdDry,
+      actualDryWeight: actualDry,
+      deviationPercent: deviation,
+      expression: expression,
+    );
+  }
+
+  /// Tính Hiệu số sợi lõi & Trọng lượng khô tiêu chuẩn thực tế (theo Sheet1 Excel):
+  /// - `Hiệu số lõi` = `Trọng lượng lõi (D) / 9 / Bội số lõi`
+  /// - `Hiệu số sợi` = `583.1 / Chỉ số`
+  /// - `Hiệu số bình quân` = `Hiệu số lõi + Hiệu số sợi`
+  /// - `Tỉ lệ sợi bông` = `Hiệu số sợi / Hiệu số bình quân`; `Tỉ lệ sợi lõi` = `1 - Tỉ lệ sợi bông`
+  /// - `Hồi ẩm lõi` = `Tỉ lệ lõi × 1.3`; `Hồi ẩm bông` = `Tỉ lệ bông × 8.5`
+  /// - `Hồi ẩm bình quân` = `Hồi ẩm lõi + Hồi ẩm bông`
+  /// - `Hệ số chia` = `Hồi ẩm bình quân / 10 + 10`
+  /// - `TT trọng lượng khô TN` = `Hiệu số bình quân / Hệ số chia`
+  static CoreYarnFactorResult? calculateCoreYarnFactor({
+    required String rawYarnCount,
+    required String rawCoreDenier,
+    required String rawCoreDraftRatio,
+  }) {
+    final parsedCount = parseInput(rawYarnCount, allowPlySyntax: true);
+    final coreDenier =
+        parseInput(rawCoreDenier, allowPlySyntax: false)?.effectiveValue;
+    final coreDraftRatio =
+        parseInput(rawCoreDraftRatio, allowPlySyntax: false)?.effectiveValue;
+
+    if (parsedCount == null || coreDenier == null || coreDraftRatio == null) {
+      return null;
+    }
+
+    final coreFactor = coreDenier / kCoreDenierToTexDivisor / coreDraftRatio;
+    final fiberFactor = kYarnFactorConstant / parsedCount.effectiveValue;
+    final averageFactor = coreFactor + fiberFactor;
+    if (!averageFactor.isFinite || averageFactor <= 0) return null;
+
+    final cottonRatio = fiberFactor / averageFactor;
+    final coreRatio = 1.0 - cottonRatio;
+    final coreMoisture = coreRatio * kCoreSpandexRegainPercent;
+    final cottonMoisture = cottonRatio * kCottonRegainPercent;
+    final averageMoisture = coreMoisture + cottonMoisture;
+    final moistureDivisor = averageMoisture / 10.0 + 10.0;
+    if (!moistureDivisor.isFinite || moistureDivisor <= 0) return null;
+
+    final standardDryWeight = averageFactor / moistureDivisor;
+    if (!standardDryWeight.isFinite || standardDryWeight <= 0) return null;
+
+    final countStr = formatClean(parsedCount.effectiveValue, maxDecimals: 2);
+    final denierStr = formatClean(coreDenier, maxDecimals: 1);
+    final draftStr = formatClean(coreDraftRatio, maxDecimals: 2);
+    final avgFactorStr = formatOneDecimal(averageFactor);
+    final divisorStr = formatDecimals(moistureDivisor, 2);
+    final stdDryStr = formatDecimals(standardDryWeight, 3);
+
+    final expression =
+        'Lõi ${denierStr}D ÷ 9 ÷ $draftStr + 583.1 ÷ $countStr = $avgFactorStr | $avgFactorStr ÷ $divisorStr = $stdDryStr';
+
+    return CoreYarnFactorResult(
+      yarnCountInput: parsedCount,
+      coreDenier: coreDenier,
+      coreDraftRatio: coreDraftRatio,
+      coreFactor: coreFactor,
+      fiberFactor: fiberFactor,
+      averageFactor: averageFactor,
+      cottonRatio: cottonRatio,
+      coreRatio: coreRatio,
+      coreMoisture: coreMoisture,
+      cottonMoisture: cottonMoisture,
+      averageMoisture: averageMoisture,
+      moistureDivisor: moistureDivisor,
+      standardDryWeight: standardDryWeight,
+      expression: expression,
+    );
+  }
+
+  /// Tạo bảng tra Bội số lõi cho Spandex `40D` (`11.0 → 18.3`) hoặc `70D` (`18.0 → 25.3`) theo Sheet2.
+  static List<CoreDraftTableRow> buildCoreDraftRows({required int denier}) {
+    final startTenths = denier == 70 ? 180 : 110;
+    final standardConstant = denier / kCoreDenierToTexDivisor * 2.7;
+    const count = 74;
+
+    return List<CoreDraftTableRow>.generate(count, (i) {
+      final reading = (startTenths + i) / 10.0;
+      final div3 = reading / 3.0;
+      final draftRatio = standardConstant / div3;
+      return CoreDraftTableRow(
+        denier: denier,
+        standardConstant: standardConstant,
+        inputReading: reading,
+        dividedByThree: div3,
+        draftRatio: draftRatio,
+      );
+    });
   }
 
   /// Định dạng số gọn gàng, bỏ số 0 thừa sau dấu thập phân.

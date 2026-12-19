@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// Logo vector biểu tượng sợi dệt đan chéo hiện đại cho app Tính Dệt.
+/// Biểu tượng thương hiệu YIDOAN chuẩn Apple App Icon với ánh kính sáng.
 class AppLogo extends StatelessWidget {
   final double size;
   final bool showShadow;
@@ -15,86 +15,78 @@ class AppLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = size * 0.28;
+    final radius = size * 0.27;
+    final spec = AppTheme.spec;
+    final isLarge = size >= 76;
 
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: AppTheme.brandGradient,
+        gradient: spec.brandGradient,
         borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: const Color.fromRGBO(255, 255, 255, 0.36),
+          width: 1.0,
+        ),
         boxShadow: showShadow
             ? [
                 BoxShadow(
-                  color: const Color.fromRGBO(37, 99, 235, 0.32),
-                  blurRadius: size * 0.28,
-                  offset: Offset(0, size * 0.12),
+                  color: spec.primary.withValues(alpha: 0.32),
+                  blurRadius: size * 0.26,
+                  offset: Offset(0, size * 0.10),
                 ),
               ]
             : null,
       ),
-      child: CustomPaint(
-        painter: _WeaveLogoPainter(),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color.fromRGBO(255, 255, 255, 0.30),
+                      Color.fromRGBO(255, 255, 255, 0.04),
+                      Color.fromRGBO(255, 255, 255, 0.0),
+                    ],
+                    stops: [0.0, 0.45, 1.0],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'YD',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: size * (isLarge ? 0.37 : 0.40),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.9,
+                  height: 1.0,
+                ),
+              ),
+              SizedBox(height: size * 0.055),
+              Container(
+                width: size * 0.28,
+                height: (size * 0.045).clamp(2.0, 4.5),
+                decoration: BoxDecoration(
+                  color: const Color.fromRGBO(255, 255, 255, 0.85),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
-}
-
-class _WeaveLogoPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final strokeWidth = w * 0.11;
-    final pad = w * 0.24;
-
-    final warpPaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    final weftPaint = Paint()
-      ..color = const Color(0xFFBAE6FD)
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    final accentDotPaint = Paint()
-      ..color = const Color(0xFFFDE047)
-      ..style = PaintingStyle.fill;
-
-    final x1 = w * 0.35;
-    final x2 = w * 0.65;
-    final y1 = h * 0.35;
-    final y2 = h * 0.65;
-
-    // 2 sợi ngang (weft)
-    canvas.drawLine(Offset(pad, y1), Offset(w - pad, y1), weftPaint);
-    canvas.drawLine(Offset(pad, y2), Offset(w - pad, y2), weftPaint);
-
-    // 2 sợi dọc (warp)
-    canvas.drawLine(Offset(x1, pad), Offset(x1, h - pad), warpPaint);
-    canvas.drawLine(Offset(x2, pad), Offset(x2, h - pad), warpPaint);
-
-    // Hiệu ứng đan xen (trên/dưới) tại 2 điểm chéo để tạo hình dệt thoi 2/2
-    canvas.drawLine(
-      Offset(x1 - strokeWidth * 0.65, y2),
-      Offset(x1 + strokeWidth * 0.65, y2),
-      weftPaint,
-    );
-    canvas.drawLine(
-      Offset(x2 - strokeWidth * 0.65, y1),
-      Offset(x2 + strokeWidth * 0.65, y1),
-      weftPaint,
-    );
-
-    // Điểm nhấn sáng ở góc trên phải tượng trưng cho độ chính xác công thức
-    canvas.drawCircle(
-      Offset(w * 0.78, h * 0.22),
-      w * 0.065,
-      accentDotPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
