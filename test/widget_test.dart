@@ -1721,4 +1721,78 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('SpeedTableScreen giữ nguyên focus bàn phím khi gõ ký tự đầu, gõ tiếp và xóa tìm kiếm',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final now = DateTime(2026, 12, 20);
+    final entries = List.generate(
+      300,
+      (i) => SpeedEntry(
+        id: 'row_$i',
+        sheetName: 'tốc độ',
+        year: 2026,
+        month: '12',
+        day: '${(i % 20) + 1}',
+        rowOrder: i + 1,
+        machine: '${(i % 10) + 1}',
+        productCode: i == 0 ? 'D83CSR10-TEST' : 'A55JC50-$i',
+        speed: '1350',
+        updatedAt: now,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SpeedTableScreen(
+          initialDataset: SpeedDataset(
+            sourceFileName: 'bang_toc_do_lon.xlsx',
+            importedAt: now,
+            sheets: const [
+              SpeedSheetSummary(
+                name: 'tốc độ',
+                bannerNote: 'Lưu ý tốc độ chuẩn',
+                rowCount: 300,
+              ),
+            ],
+            entries: entries,
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final fieldFinder = find.byKey(const ValueKey('speed_search_field'));
+    expect(find.text('Nguồn: bang_toc_do_lon.xlsx'), findsOneWidget);
+
+    await tester.tap(fieldFinder);
+    await tester.pump();
+    FocusNode activeFocus() =>
+        tester.widget<TextField>(fieldFinder).focusNode!;
+    expect(activeFocus().hasFocus, isTrue);
+
+    // Gõ ký tự đầu tiên -> thanh Nguồn ẩn đi nhưng TextField phải giữ nguyên focus (không đóng bàn phím)
+    tester.testTextInput.enterText('d');
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.text('Nguồn: bang_toc_do_lon.xlsx'), findsNothing);
+    expect(activeFocus().hasFocus, isTrue);
+
+    // Gõ tiếp nhiều ký tự -> vẫn giữ nguyên focus và lọc đúng kết quả
+    tester.testTextInput.enterText('d83');
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(activeFocus().hasFocus, isTrue);
+    expect(find.text('D83CSR10-TEST'), findsOneWidget);
+
+    // Xóa tìm kiếm -> thanh Nguồn hiện lại nhưng vẫn giữ focus để gõ từ mới ngay
+    tester.testTextInput.enterText('');
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.text('Nguồn: bang_toc_do_lon.xlsx'), findsOneWidget);
+    expect(activeFocus().hasFocus, isTrue);
+  });
 }

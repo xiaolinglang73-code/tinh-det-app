@@ -64,6 +64,7 @@ class SpeedTableScreen extends StatefulWidget {
 
 class SpeedTableScreenState extends State<SpeedTableScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
 
   Timer? _searchDebounce;
@@ -112,6 +113,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
     _searchController
       ..removeListener(_onSearchChanged)
       ..dispose();
+    _searchFocusNode.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -1016,6 +1018,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
               children: [
                 if (_dataset.sourceFileName.isNotEmpty && _query.isEmpty)
                   Padding(
+                    key: const ValueKey('speed_source_bar'),
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
                     child: Row(
                       children: [
@@ -1067,6 +1070,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                   ),
                 if (_showBannerNotes && activeBanners.isNotEmpty)
                   Padding(
+                    key: const ValueKey('speed_banner_notes'),
                     padding: const EdgeInsets.fromLTRB(12, 2, 12, 5),
                     child: Container(
                       width: double.infinity,
@@ -1119,6 +1123,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                     ),
                   ),
                 Padding(
+                  key: const ValueKey('speed_search_bar'),
                   padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
                   child: Row(
                     children: [
@@ -1128,7 +1133,9 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                           borderRadius: 16,
                           tintColor: AppTheme.speedGradient.colors.first,
                           child: TextField(
+                            key: const ValueKey('speed_search_field'),
                             controller: _searchController,
+                            focusNode: _searchFocusNode,
                             textInputAction: TextInputAction.search,
                             decoration: InputDecoration(
                               isDense: true,
@@ -1220,6 +1227,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                 ),
                 if (_showFilterBar)
                   Padding(
+                    key: const ValueKey('speed_filter_bar'),
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                     child: Align(
                     alignment: Alignment.centerLeft,
@@ -1439,6 +1447,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                   ),
                 ),
                 Padding(
+                  key: const ValueKey('speed_count_bar'),
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 5),
                   child: Row(
                     children: [
@@ -1521,6 +1530,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                   ),
                 ),
                 Expanded(
+                  key: const ValueKey('speed_results_area'),
                   child: filtered.isEmpty
                       ? Center(
                           child: Padding(
