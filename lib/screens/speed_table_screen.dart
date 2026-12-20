@@ -498,6 +498,11 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
           sheetMap[s.name] = s;
         }
         final mergedEntries = mergedMap.values.toList();
+        final countsBySheet = <String, int>{};
+        for (final entry in mergedEntries) {
+          countsBySheet[entry.sheetName] =
+              (countsBySheet[entry.sheetName] ?? 0) + 1;
+        }
         nextDataset = SpeedDataset(
           sourceFileName: fileName,
           importedAt: DateTime.now(),
@@ -506,9 +511,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                 (s) => SpeedSheetSummary(
                   name: s.name,
                   bannerNote: s.bannerNote,
-                  rowCount: mergedEntries
-                      .where((e) => e.sheetName == s.name)
-                      .length,
+                  rowCount: countsBySheet[s.name] ?? 0,
                   hasHeader: s.hasHeader,
                 ),
               )

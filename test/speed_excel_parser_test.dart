@@ -407,4 +407,186 @@ void main() {
     expect(selectedWb.sheets.map((s) => s.name).toList(), ['tốc độ']);
     expect(selectedWb.totalEntries, 2);
   });
+
+  test('Đọc mượt file Excel có XFD/16384 cột, autoFilter toàn dòng, definedName và vượt cột XFE',
+      () {
+    final archive = Archive();
+    void addXml(String path, String xml) {
+      final data = utf8.encode(xml);
+      archive.addFile(ArchiveFile(path, data.length, data));
+    }
+
+    addXml(
+      'xl/workbook.xml',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      '<sheets><sheet name="tốc độ" sheetId="1" r:id="rId1"/></sheets>'
+      '<definedNames>'
+      '<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'
+      "'tốc độ'!\$A\$1:\$XFD\$100"
+      '</definedName>'
+      '</definedNames>'
+      '</workbook>',
+    );
+    addXml(
+      'xl/_rels/workbook.xml.rels',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/>'
+      '</Relationships>',
+    );
+    addXml(
+      'xl/styles.xml',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      '<numFmts count="1"><numFmt numFmtId="166" formatCode="0.0"/></numFmts>'
+      '<cellXfs count="3">'
+      '<xf numFmtId="0"/>'
+      '<xf numFmtId="14"/>'
+      '<xf numFmtId="166"/>'
+      '</cellXfs>'
+      '</styleSheet>',
+    );
+    addXml(
+      'xl/sharedStrings.xml',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      '<si><t>ngày</t></si>'
+      '<si><t>máy</t></si>'
+      '<si><t>mã hàng</t></si>'
+      '<si><t>sức căng</t></si>'
+      '<si><t>tốc độ</t></si>'
+      '<si><r><t>D86</t></r><r><t>CSR10-XFD</t></r><rPh sb="0" eb="1"><t>ph</t></rPh></si>'
+      '</sst>',
+    );
+    addXml(
+      'xl/worksheets/sheet1.xml',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      '<dimension ref="A1:XFE3"/>'
+      '<cols><col min="1" max="16384" width="10"/></cols>'
+      '<sheetData>'
+      '<row r="1">'
+      '<c r="A1" t="s"><v>0</v></c>'
+      '<c r="B1" t="s"><v>1</v></c>'
+      '<c r="C1" t="s"><v>2</v></c>'
+      '<c r="D1" t="s"><v>3</v></c>'
+      '<c r="E1" t="s"><v>4</v></c>'
+      '<c r="XFD1" t="inlineStr"><is><t>rac_xfd</t></is></c>'
+      '<c r="XFE1" t="inlineStr"><is><t>rac_xfe</t></is></c>'
+      '</row>'
+      '<row r="2">'
+      '<c r="A2" s="1"><v>46132</v></c>'
+      '<c r="B2"><v>5</v></c>'
+      '<c r="C2" t="s"><v>5</v></c>'
+      '<c r="D2" s="2"><v>32.799999999999997</v></c>'
+      '<c r="E2"><f>1000+350</f><v>1350</v></c>'
+      '<c r="XFD2" t="inlineStr"><is><t>ignore_me</t></is></c>'
+      '</row>'
+      '<row r="3">'
+      '<c r="A3" t="d"><v>2026-04-21</v></c>'
+      '<c r="B3"><v>6</v></c>'
+      '<c r="C3" t="inlineStr"><is><t>A55JC50&amp;PRO</t></is></c>'
+      '<c r="D3"><v>18.25</v></c>'
+      '<c r="E3"><v>1450</v></c>'
+      '<c r="XFE3"><v>99999</v></c>'
+      '</row>'
+      '</sheetData>'
+      '<autoFilter ref="A1:XFD3"/>'
+      '</worksheet>',
+    );
+
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive)!);
+    final previews = SpeedExcelParser.inspectWorkbook(bytes);
+    expect(previews.length, 1);
+    expect(previews.first.estimatedRows, 3);
+
+    final wb = SpeedExcelParser.parseSelectedSheets(
+      bytes,
+      selectedSheetNames: const {'tốc độ'},
+    );
+    expect(wb.totalEntries, 2);
+    final e0 = wb.sheets.first.entries[0];
+    expect(e0.year, 2026);
+    expect(e0.dateLabel, '20/04');
+    expect(e0.machine, '5');
+    expect(e0.productCode, 'D86CSR10-XFD');
+    expect(e0.tension, '32.8');
+    expect(e0.speed, '1350');
+
+    final e1 = wb.sheets.first.entries[1];
+    expect(e1.dateLabel, '21/04');
+    expect(e1.productCode, 'A55JC50&PRO');
+    expect(e1.tension, '18.25');
+    expect(e1.speed, '1450');
+  });
+
+  test('Nhập không giới hạn 30.000 dòng Excel XML kèm namespace x: nhanh và đầy đủ', () {
+    final rowsBuf = StringBuffer()
+      ..write(
+        '<x:row r="1">'
+        '<x:c r="A1" t="inlineStr"><x:is><x:t>máy</x:t></x:is></x:c>'
+        '<x:c r="B1" t="inlineStr"><x:is><x:t>mã hàng</x:t></x:is></x:c>'
+        '<x:c r="C1" t="inlineStr"><x:is><x:t>tốc độ</x:t></x:is></x:c>'
+        '<x:c r="XFD1"/>'
+        '</x:row>',
+      );
+    const totalDataRows = 30000;
+    for (var i = 0; i < totalDataRows; i++) {
+      final rowNum = i + 2;
+      rowsBuf.write(
+        '<x:row r="$rowNum">'
+        '<x:c r="A$rowNum"><x:v>${(i % 40) + 1}</x:v></x:c>'
+        '<x:c r="B$rowNum" t="inlineStr"><x:is><x:t>M-$i</x:t></x:is></x:c>'
+        '<x:c r="C$rowNum"><x:v>${1000 + (i % 600)}</x:v></x:c>'
+        '</x:row>',
+      );
+    }
+
+    final archive = Archive();
+    void addXml(String path, String xml) {
+      final data = utf8.encode(xml);
+      archive.addFile(ArchiveFile(path, data.length, data));
+    }
+
+    addXml(
+      'xl/workbook.xml',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<x:workbook xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      '<x:workbookPr date1904="1"/>'
+      '<x:sheets><x:sheet name="siêu lớn" sheetId="1" r:id="rId1"/></x:sheets>'
+      '</x:workbook>',
+    );
+    addXml(
+      'xl/_rels/workbook.xml.rels',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '<Relationship Id="rId1" Target="/xl/worksheets/sheet1.xml"/>'
+      '</Relationships>',
+    );
+    addXml(
+      'xl/worksheets/sheet1.xml',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      '<x:cols><x:col min="4" max="16384" width="9"/></x:cols>'
+      '<x:sheetData>$rowsBuf</x:sheetData>'
+      '<x:autoFilter ref="A1:XFD30001"/>'
+      '</x:worksheet>',
+    );
+
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive)!);
+    final previews = SpeedExcelParser.inspectWorkbook(bytes);
+    expect(previews.length, 1);
+    expect(previews.first.estimatedRows, totalDataRows + 1);
+
+    final wb = SpeedExcelParser.parseSelectedSheets(
+      bytes,
+      selectedSheetNames: const {'siêu lớn'},
+    );
+    expect(wb.totalEntries, totalDataRows);
+    expect(wb.sheets.first.entries.first.productCode, 'M-0');
+    expect(wb.sheets.first.entries.last.productCode, 'M-${totalDataRows - 1}');
+  });
 }

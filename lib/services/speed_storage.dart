@@ -15,8 +15,8 @@ SpeedDataset _decodeDatasetIsolate(String raw) {
   return SpeedDataset.fromJson(decoded);
 }
 
-String _encodeDatasetIsolate(Map<String, dynamic> jsonMap) {
-  return jsonEncode(jsonMap);
+String _encodeDatasetIsolate(SpeedDataset dataset) {
+  return jsonEncode(dataset.toJson());
 }
 
 /// Quản lý lưu trữ offline bảng tốc độ mã hàng đã nhập từ Excel hoặc thêm tay.
@@ -103,9 +103,22 @@ class SpeedStorage {
     }
     final file = await _getDataFile();
     final encoded = dataset.entries.length > 250
-        ? await compute(_encodeDatasetIsolate, dataset.toJson())
+        ? await compute(_encodeDatasetIsolate, dataset)
         : jsonEncode(dataset.toJson());
-    await file.writeAsString(encoded, flush: true);
+    // Ghi ra file tạm rồi đổi tên nguyên tử để dữ liệu lớn không bị hỏng nếu thoát app giữa chừng
+    final tmpFile = File('${file.path}.tmp');
+    try {
+      await tmpFile.writeAsString(encoded, flush: true);
+      if (Platform.isWindows && await file.exists()) {
+        await file.delete();
+      }
+      await tmpFile.rename(file.path);
+    } catch (_) {
+      await file.writeAsString(encoded, flush: true);
+      if (await tmpFile.exists()) {
+        await tmpFile.delete();
+      }
+    }
     _cachedDiskDataset = dataset;
   }
 
