@@ -867,7 +867,7 @@ class SpeedExcelParser {
       bannerNote: state.bannerNote,
       hasHeader: state.hasHeader,
       isLegacyHint: _looksLikeLegacySheetName(sheetName),
-      entries: state.entries,
+      entries: SpeedEntry.withImportIds(state.entries),
     );
   }
 

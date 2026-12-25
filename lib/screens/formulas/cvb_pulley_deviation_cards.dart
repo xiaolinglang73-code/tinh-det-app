@@ -3,274 +3,132 @@ part of '../formula_screen.dart';
 extension _FormulaMechanicalCardBuilders on FormulaScreenState {
   Widget _buildCvbCard(ThemeData theme, ColorScheme colorScheme) {
     final cvbGradient = AppTheme.cvbGradient;
-    final rawAccent = cvbGradient.colors.first;
-    final accent = theme.brightness == Brightness.dark
-        ? Color.lerp(rawAccent, Colors.white, 0.35)!
-        : rawAccent;
 
-    return LiquidGlassSurface(
-      borderRadius: 24,
-      tintColor: rawAccent,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _FormulaHeaderIcon(
-                  icon: Icons.analytics_rounded,
-                  accent: rawAccent,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Tính CVb (%) — 10 mẫu',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'CVb = (Độ lệch chuẩn S ÷ Trung bình) × 100',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Chọn chuẩn chia n-1 (mẫu KCS) hay chia n (tổng thể)
+        IosSegmentedSwitch<CvbStdDevMode>(
+          options: const [
+            IosSegmentOption(
+              value: CvbStdDevMode.sample,
+              label: 'Chuẩn KCS (n - 1)',
             ),
-            const SizedBox(height: 14),
-
-            // Chọn chuẩn chia n-1 (mẫu KCS) hay chia n (tổng thể)
-            IosSegmentedSwitch<CvbStdDevMode>(
-              options: const [
-                IosSegmentOption(
-                  value: CvbStdDevMode.sample,
-                  label: 'Chuẩn KCS (n - 1)',
-                ),
-                IosSegmentOption(
-                  value: CvbStdDevMode.population,
-                  label: 'Tổng thể (n)',
-                ),
-              ],
-              selectedValue: _cvbMode,
-              activeGradient: cvbGradient,
-              onChanged: (value) {
-                _updateUi(() {
-                  _cvbMode = value;
-                });
-                _recalculateCvb();
-              },
-            ),
-            const SizedBox(height: 14),
-
-            // Thanh trạng thái số ô đã nhập + nút xóa nhanh 10 ô
-            Row(
-              children: [
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.cvbGradient.colors.first.withAlpha(34),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      'Đã nhập: $_cvbFilledCount / 10 mẫu',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppTheme.pinkAccent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                if (_cvbFilledCount > 0 || _cvbErrorText != null)
-                  TextButton.icon(
-                    onPressed: _clearAllCvbInputs,
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Xóa 10 ô'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            // Lưới 10 ô nhập liệu (5 hàng x 2 cột)
-            for (var row = 0; row < 5; row++) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildCvbSampleField(row * 2),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _buildCvbSampleField(row * 2 + 1),
-                  ),
-                ],
-              ),
-              if (row < 4) const SizedBox(height: 10),
-            ],
-
-            if (_cvbErrorText != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                _cvbErrorText!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.error,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 18),
-
-            // Khung kết quả CVb (%)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: _precisionResultDecoration(
-                theme: theme,
-                accent: rawAccent,
-                hasResult: _cvbResult != null,
-              ),
-              child: _cvbResult == null
-                  ? Column(
-                      children: [
-                        Icon(
-                          Icons.analytics_outlined,
-                          size: 28,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Nhập tối thiểu 2 ô (chuẩn là đủ 10 ô) để tự động tính CVb (%)',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'HỆ SỐ BIẾN THIÊN CVb (%)',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.7,
-                                  color: accent,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: rawAccent.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                '${_cvbResult!.count} mẫu',
-                                style: TextStyle(
-                                  color: accent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${_cvbResult!.formattedCvb}%',
-                          style: theme.textTheme.displaySmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _CvbMiniStat(
-                                label: 'Trung bình',
-                                value: _cvbResult!.formattedMean,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _CvbMiniStat(
-                                label: 'Độ lệch (S)',
-                                value: _cvbResult!.formattedStdDev,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _CvbMiniStat(
-                                label: 'Lớn nhất (Max)',
-                                value: FormulaCalculator.formatClean(
-                                  _cvbResult!.maxValue,
-                                  maxDecimals: 4,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _CvbMiniStat(
-                                label: 'Nhỏ nhất (Min)',
-                                value: FormulaCalculator.formatClean(
-                                  _cvbResult!.minValue,
-                                  maxDecimals: 4,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          _cvbResult!.expression,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 14),
-                        _PrecisionResultActions(
-                          accent: rawAccent,
-                          onCopy: () => _copyText(
-                            'CVb=${_cvbResult!.formattedCvb}% | TB=${_cvbResult!.formattedMean} | S=${_cvbResult!.formattedStdDev}',
-                          ),
-                          onSave: _saveCvbHistory,
-                        ),
-                      ],
-                    ),
+            IosSegmentOption(
+              value: CvbStdDevMode.population,
+              label: 'Tổng thể (n)',
             ),
           ],
+          selectedValue: _cvbMode,
+          activeGradient: cvbGradient,
+          onChanged: (value) {
+            _updateUi(() {
+              _cvbMode = value;
+            });
+            _recalculateCvb();
+          },
         ),
-      ),
+        const SizedBox(height: 14),
+
+        // Thanh trạng thái số ô đã nhập + nút xóa nhanh 10 ô
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.fillOf(
+                    theme.brightness == Brightness.dark,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  'Đã nhập: $_cvbFilledCount / 10 mẫu',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppTheme.primaryOf(
+                      theme.brightness == Brightness.dark,
+                    ),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              ),
+            ),
+            if (_cvbFilledCount > 0 || _cvbErrorText != null)
+              TextButton.icon(
+                onPressed: _clearAllCvbInputs,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Xóa 10 ô'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // Lưới 10 ô nhập liệu (5 hàng x 2 cột)
+        for (var row = 0; row < 5; row++) ...[
+          Row(
+            children: [
+              Expanded(
+                child: _buildCvbSampleField(row * 2),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildCvbSampleField(row * 2 + 1),
+              ),
+            ],
+          ),
+          if (row < 4) const SizedBox(height: 10),
+        ],
+
+        if (_cvbErrorText != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            _cvbErrorText!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.error,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 18),
+
+        // Khung kết quả CVb (%)
+        if (_cvbResult != null)
+          _FormulaDetails(
+            stats: [
+              ('Trung bình', _cvbResult!.formattedMean),
+              ('Độ lệch (S)', _cvbResult!.formattedStdDev),
+              (
+                'Lớn nhất (Max)',
+                FormulaCalculator.formatClean(
+                  _cvbResult!.maxValue,
+                  maxDecimals: 4,
+                ),
+              ),
+              (
+                'Nhỏ nhất (Min)',
+                FormulaCalculator.formatClean(
+                  _cvbResult!.minValue,
+                  maxDecimals: 4,
+                ),
+              ),
+            ],
+            lines: [_cvbResult!.expression],
+            onCopy: () => _copyText(
+              'CVb=${_cvbResult!.formattedCvb}% | TB=${_cvbResult!.formattedMean} | S=${_cvbResult!.formattedStdDev}',
+            ),
+            onSave: _saveCvbHistory,
+          ),
+      ],
     );
   }
 
@@ -285,10 +143,6 @@ extension _FormulaMechanicalCardBuilders on FormulaScreenState {
       decoration: InputDecoration(
         labelText: 'Mẫu ${index + 1}',
         isDense: true,
-        filled: true,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 12,
           vertical: 12,
@@ -299,518 +153,372 @@ extension _FormulaMechanicalCardBuilders on FormulaScreenState {
 
   Widget _buildFlatPulleyCard(ThemeData theme, ColorScheme colorScheme) {
     final pulleyGradient = AppTheme.pulleyGradient;
-    final rawAccent = pulleyGradient.colors.first;
-    final accent = theme.brightness == Brightness.dark
-        ? Color.lerp(rawAccent, Colors.white, 0.35)!
-        : rawAccent;
 
-    return LiquidGlassSurface(
-      borderRadius: 24,
-      tintColor: rawAccent,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _FormulaHeaderIcon(
-                  icon: Icons.settings_suggest_rounded,
-                  accent: rawAccent,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Tính Curoa dẹt',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Tốc độ ÷ 3.15 ÷ (25 hoặc 27) ÷ Xoắn',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Chọn hệ số chia 25 hoặc 27
+        IosSegmentedSwitch<FlatPulleyFactor>(
+          options: const [
+            IosSegmentOption(
+              value: FlatPulleyFactor.factor25,
+              label: 'Hệ số 25 (÷ 25)',
             ),
-            const SizedBox(height: 16),
-
-            // Chọn hệ số chia 25 hoặc 27
-            IosSegmentedSwitch<FlatPulleyFactor>(
-              options: const [
-                IosSegmentOption(
-                  value: FlatPulleyFactor.factor25,
-                  label: 'Hệ số 25 (÷ 25)',
-                ),
-                IosSegmentOption(
-                  value: FlatPulleyFactor.factor27,
-                  label: 'Hệ số 27 (÷ 27)',
-                ),
-              ],
-              selectedValue: _pulleyFactor,
-              activeGradient: pulleyGradient,
-              onChanged: (value) {
-                _updateUi(() {
-                  _pulleyFactor = value;
-                });
-                _recalculatePulley();
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Ô nhập Tốc độ
-            TextField(
-              controller: _pulleySpeedController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.next,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Nhập Tốc độ',
-                hintText: 'Ví dụ: 15000',
-                prefixIcon: const Icon(Icons.speed_rounded),
-                suffixIcon: _pulleySpeedController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded),
-                        onPressed: () => _pulleySpeedController.clear(),
-                      )
-                    : null,
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Ô nhập Xoắn
-            TextField(
-              controller: _pulleyTwistController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.done,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Nhập Xoắn',
-                hintText: 'Ví dụ: 24.5',
-                prefixIcon: const Icon(Icons.rotate_right_rounded),
-                errorText: _pulleyErrorText,
-                suffixIcon: _pulleyTwistController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded),
-                        onPressed: () => _pulleyTwistController.clear(),
-                      )
-                    : null,
-              ),
-            ),
-
-            if (_pulleySpeedController.text.isNotEmpty ||
-                _pulleyTwistController.text.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () {
-                    _pulleySpeedController.clear();
-                    _pulleyTwistController.clear();
-                  },
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Nhập lại'),
-                ),
-              ),
-            ] else
-              const SizedBox(height: 18),
-
-            // Khung kết quả Colua dẹt
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: _precisionResultDecoration(
-                theme: theme,
-                accent: rawAccent,
-                hasResult: _pulleyResult != null,
-              ),
-              child: _pulleyResult == null
-                  ? Column(
-                      children: [
-                        Icon(
-                          Icons.settings_suggest_outlined,
-                          size: 28,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Nhập Tốc độ và Xoắn để tính Curoa dẹt (đang chọn ÷ ${_pulleyFactor.divisor})',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'CUROA DẸT (HỆ SỐ ${_pulleyResult!.factor.divisor})',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.7,
-                            color: accent,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.end,
-                          spacing: 10,
-                          children: [
-                            Text(
-                              _pulleyResult!.formattedMain,
-                              style: theme.textTheme.displaySmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Text(
-                                '(gốc: ${FormulaCalculator.formatClean(_pulleyResult!.rawValue, maxDecimals: 4)})',
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            _PrecisionPillTag(
-                              text:
-                                  '1 số lẻ: ${_pulleyResult!.formattedOneDecimal}',
-                            ),
-                            _PrecisionPillTag(
-                              text:
-                                  'Số nguyên: ${_pulleyResult!.roundedInteger}',
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          _pulleyResult!.expression,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 14),
-                        _PrecisionResultActions(
-                          accent: rawAccent,
-                          onCopy: () =>
-                              _copyText(_pulleyResult!.formattedMain),
-                          onSave: _savePulleyHistory,
-                        ),
-                      ],
-                    ),
+            IosSegmentOption(
+              value: FlatPulleyFactor.factor27,
+              label: 'Hệ số 27 (÷ 27)',
             ),
           ],
+          selectedValue: _pulleyFactor,
+          activeGradient: pulleyGradient,
+          onChanged: (value) {
+            _updateUi(() {
+              _pulleyFactor = value;
+            });
+            _recalculatePulley();
+          },
         ),
+        const SizedBox(height: 16),
+
+        // Ô nhập Tốc độ
+        TextField(
+          controller: _pulleySpeedController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textInputAction: TextInputAction.next,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+          decoration: InputDecoration(
+            labelText: 'Nhập Tốc độ',
+            hintText: 'Ví dụ: 15000',
+            prefixIcon: const Icon(Icons.speed_rounded),
+            suffixIcon: _pulleySpeedController.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear_rounded),
+                    onPressed: () => _pulleySpeedController.clear(),
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Ô nhập Xoắn
+        TextField(
+          controller: _pulleyTwistController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textInputAction: TextInputAction.done,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+          decoration: InputDecoration(
+            labelText: 'Nhập Xoắn',
+            hintText: 'Ví dụ: 24.5',
+            prefixIcon: const Icon(Icons.rotate_right_rounded),
+            errorText: _pulleyErrorText,
+            suffixIcon: _pulleyTwistController.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear_rounded),
+                    onPressed: () => _pulleyTwistController.clear(),
+                  )
+                : null,
+          ),
+        ),
+
+        if (_pulleySpeedController.text.isNotEmpty ||
+            _pulleyTwistController.text.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () {
+                _pulleySpeedController.clear();
+                _pulleyTwistController.clear();
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Nhập lại'),
+            ),
+          ),
+        ] else
+          const SizedBox(height: 18),
+
+        // Khung kết quả Colua dẹt
+        if (_pulleyResult != null)
+          _FormulaDetails(
+            stats: [
+              ('1 số lẻ', _pulleyResult!.formattedOneDecimal),
+              ('Số nguyên', '${_pulleyResult!.roundedInteger}'),
+            ],
+            lines: [_pulleyResult!.expression],
+            onCopy: () => _copyText(_pulleyResult!.formattedMain),
+            onSave: _savePulleyHistory,
+          ),
+      ],
+    );
+  }
+
+  List<TextEditingController> get _devBasisControllers => switch (_devBasis) {
+        WeightDeviationBasis.yarnCount => [_devCountController],
+        WeightDeviationBasis.standardDryWeight => [_devStdDryController],
+        WeightDeviationBasis.coreYarnFactor => [
+            _coreCountController,
+            _coreDenierController,
+            _coreDraftController,
+          ],
+      };
+
+  String _devBasisInputLabel() => switch (_devBasis) {
+        WeightDeviationBasis.yarnCount => 'Chỉ số sợi',
+        WeightDeviationBasis.standardDryWeight => 'TL khô tiêu chuẩn',
+        WeightDeviationBasis.coreYarnFactor =>
+          'Chỉ số sợi, Trọng lượng lõi (D), Bội số lõi',
+      };
+
+  Widget _buildDevNumberField(
+    ThemeData theme, {
+    required String key,
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+  }) {
+    return TextField(
+      key: ValueKey(key),
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.next,
+      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixIcon: Icon(icon),
+        suffixIcon: controller.text.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear_rounded),
+                onPressed: () => controller.clear(),
+              )
+            : null,
       ),
     );
+  }
+
+  List<Widget> _buildDevCountInputs(
+    ThemeData theme,
+    LinearGradient devGradient,
+  ) {
+    return [
+      _buildDevNumberField(
+        theme,
+        key: 'dev_count_field',
+        controller: _devCountController,
+        label: 'Nhập Chỉ số sợi (vd: 39.2 hoặc 30)',
+        hint: 'Ví dụ: 39.2',
+        icon: Icons.tag_rounded,
+      ),
+
+      // Phím chọn nhanh chỉ số sợi
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: FormulaScreenState._quickCounts.map((count) {
+          final selected = _devCountController.text.trim() == count;
+          return QuickValuePill(
+            label: count,
+            selected: selected,
+            activeGradient: devGradient,
+            onTap: () {
+              _devCountController.text = count;
+              _devCountController.selection = TextSelection.fromPosition(
+                TextPosition(offset: count.length),
+              );
+              _recalculateWeightDeviation();
+            },
+          );
+        }).toList(),
+      ),
+    ];
+  }
+
+  /// Dùng chung ô nhập với thẻ Hiệu số sợi lõi nên số liệu đã nhập bên đó hiện sẵn ở đây.
+  List<Widget> _buildDevCoreInputs(ThemeData theme) {
+    return [
+      _buildDevNumberField(
+        theme,
+        key: 'dev_core_count_field',
+        controller: _coreCountController,
+        label: 'Chỉ số sợi (vd: 12)',
+        hint: 'Ví dụ: 12',
+        icon: Icons.tag_rounded,
+      ),
+      const SizedBox(height: 12),
+      _buildDevNumberField(
+        theme,
+        key: 'dev_core_denier_field',
+        controller: _coreDenierController,
+        label: 'Trọng lượng lõi D (vd: 40 hoặc 70)',
+        hint: 'Ví dụ: 40',
+        icon: Icons.layers_outlined,
+      ),
+      const SizedBox(height: 12),
+      _buildDevNumberField(
+        theme,
+        key: 'dev_core_draft_field',
+        controller: _coreDraftController,
+        label: 'Bội số lõi (vd: 2.5)',
+        hint: 'Ví dụ: 2.5',
+        icon: Icons.linear_scale_rounded,
+      ),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: _openCoreDraftLookupSheet,
+          icon: const Icon(Icons.table_view_rounded, size: 18),
+          label: const Text('Bảng 40D / 70D'),
+        ),
+      ),
+    ];
   }
 
   Widget _buildWeightDeviationCard(ThemeData theme, ColorScheme colorScheme) {
     final devGradient = AppTheme.deviationGradient;
-    final rawAccent = devGradient.colors.first;
-    final accent = theme.brightness == Brightness.dark
-        ? Color.lerp(rawAccent, Colors.white, 0.35)!
-        : rawAccent;
 
-    return LiquidGlassSurface(
-      borderRadius: 24,
-      tintColor: rawAccent,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _FormulaHeaderIcon(
-                  icon: Icons.compare_arrows_rounded,
-                  accent: rawAccent,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Trọng lượng chênh lệch (%)',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '((Quay $_devSpindleCount cọc 100m ÷ $_devSpindleCount ÷ 1.064) − TL khô chuẩn) ÷ TL khô chuẩn × 100',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Ô 1: Chỉ số sợi
-            TextField(
-              controller: _devCountController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.next,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Nhập Chỉ số sợi (vd: 39.2 hoặc 30)',
-                hintText: 'Ví dụ: 39.2',
-                prefixIcon: const Icon(Icons.tag_rounded),
-                suffixIcon: _devCountController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded),
-                        onPressed: () => _devCountController.clear(),
-                      )
-                    : null,
-              ),
-            ),
-
-            // Phím chọn nhanh chỉ số sợi
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: FormulaScreenState._quickCounts.map((count) {
-                final selected = _devCountController.text.trim() == count;
-                return QuickValuePill(
-                  label: count,
-                  selected: selected,
-                  activeGradient: devGradient,
-                  onTap: () {
-                    _devCountController.text = count;
-                    _devCountController.selection = TextSelection.fromPosition(
-                      TextPosition(offset: count.length),
-                    );
-                    _recalculateWeightDeviation();
-                  },
-                );
-              }).toList(),
-            ),
-
-            // Dải xem nhanh Hiệu số sợi & TL khô tiêu chuẩn ngay khi nhập Chỉ số
-            if (_devPreviewStd != null) ...[
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color.fromRGBO(196, 109, 126, 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Chọn cách lấy TL khô tiêu chuẩn
+        SizedBox(
+          height: 40,
+          child: Row(
+            children: [
+              Expanded(
                 child: Text(
-                  'Hiệu số sợi: ${_devPreviewStd!.yarnFactorUsed.toStringAsFixed(1)}   •   TL khô chuẩn: ${_devPreviewStd!.formattedThreeDecimals}',
-                  style: const TextStyle(
-                    color: Color(0xFFB3586A),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                  'Tính TL khô chuẩn theo',
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+              if (_devBasisControllers.any((c) => c.text.isNotEmpty) ||
+                  _devSixSpindlesController.text.isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    for (final c in _devBasisControllers) {
+                      c.clear();
+                    }
+                    _devSixSpindlesController.clear();
+                  },
+                  child: const Text('Nhập lại'),
+                ),
+            ],
+          ),
+        ),
+        IosSegmentedSwitch<WeightDeviationBasis>(
+          options: const [
+            IosSegmentOption(
+              value: WeightDeviationBasis.yarnCount,
+              label: 'Chỉ số',
+            ),
+            IosSegmentOption(
+              value: WeightDeviationBasis.standardDryWeight,
+              label: 'TL khô',
+            ),
+            IosSegmentOption(
+              value: WeightDeviationBasis.coreYarnFactor,
+              label: 'HS sợi lõi',
+            ),
+          ],
+          selectedValue: _devBasis,
+          activeGradient: devGradient,
+          onChanged: (value) {
+            _updateUi(() => _devBasis = value);
+            _recalculateWeightDeviation();
+          },
+        ),
+        const SizedBox(height: 16),
+
+        // Ô 1: dữ liệu để xác định TL khô tiêu chuẩn
+        ...switch (_devBasis) {
+          WeightDeviationBasis.yarnCount =>
+            _buildDevCountInputs(theme, devGradient),
+          WeightDeviationBasis.standardDryWeight => [
+              _buildDevNumberField(
+                theme,
+                key: 'dev_std_dry_field',
+                controller: _devStdDryController,
+                label: 'Trọng lượng khô tiêu chuẩn (vd: 1.373)',
+                hint: 'Ví dụ: 1.373',
+                icon: Icons.verified_outlined,
+              ),
+            ],
+          WeightDeviationBasis.coreYarnFactor => _buildDevCoreInputs(theme),
+        },
+
+        // Dải xem nhanh hiệu số & TL khô tiêu chuẩn ngay khi nhập đủ
+        if (_devPreviewText != null && _devResult == null) ...[
+          const SizedBox(height: 12),
+          Text(_devPreviewText!, style: theme.textTheme.bodySmall),
+        ],
+
+        const SizedBox(height: 14),
+
+        // Ô 2: Trọng lượng quay N cọc 100m
+        TextField(
+          key: const ValueKey('dev_weight_field'),
+          controller: _devSixSpindlesController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textInputAction: TextInputAction.done,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+          decoration: InputDecoration(
+            labelText: 'Trọng lượng quay $_devSpindleCount cọc 100m',
+            hintText: 'Ví dụ: 8.85',
+            prefixIcon: const Icon(Icons.scale_rounded),
+            errorText: _devErrorText,
+            suffixIcon: _devSixSpindlesController.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear_rounded),
+                    onPressed: () => _devSixSpindlesController.clear(),
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Số cọc quay mẫu 100m (từ 1 đến tối đa 8 cọc)
+        Text('Số cọc quay', style: theme.textTheme.bodySmall),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (var count = 1; count <= kMaxSpindlesCount; count++) ...[
+              if (count > 1) const SizedBox(width: 4),
+              Expanded(
+                child: Semantics(
+                  label: '$count cọc',
+                  excludeSemantics: true,
+                  child: QuickValuePill(
+                    key: ValueKey('spindle_pill_$count'),
+                    label: '$count',
+                    selected: _devSpindleCount == count,
+                    onTap: () {
+                      _updateUi(() => _devSpindleCount = count);
+                      _recalculateWeightDeviation();
+                    },
                   ),
                 ),
               ),
             ],
-
-            const SizedBox(height: 14),
-
-            // Chọn số cọc quay mẫu 100m (từ 1 đến tối đa 8 cọc)
-            Text(
-              'Chọn số cọc quay 100m (tối đa 8 cọc):',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: List.generate(kMaxSpindlesCount, (idx) {
-                final count = idx + 1;
-                final selected = _devSpindleCount == count;
-                return QuickValuePill(
-                  key: ValueKey('spindle_pill_$count'),
-                  label: '$count cọc',
-                  selected: selected,
-                  activeGradient: devGradient,
-                  onTap: () {
-                    _updateUi(() {
-                      _devSpindleCount = count;
-                    });
-                    _recalculateWeightDeviation();
-                  },
-                );
-              }),
-            ),
-            const SizedBox(height: 14),
-
-            // Ô 2: Trọng lượng quay N cọc 100m
-            TextField(
-              controller: _devSixSpindlesController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.done,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Trọng lượng quay $_devSpindleCount cọc 100m',
-                hintText: 'Ví dụ: 8.85',
-                prefixIcon: const Icon(Icons.scale_rounded),
-                errorText: _devErrorText,
-                suffixIcon: _devSixSpindlesController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded),
-                        onPressed: () => _devSixSpindlesController.clear(),
-                      )
-                    : null,
-              ),
-            ),
-
-            if (_devCountController.text.isNotEmpty ||
-                _devSixSpindlesController.text.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () {
-                    _devCountController.clear();
-                    _devSixSpindlesController.clear();
-                  },
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Nhập lại'),
-                ),
-              ),
-            ] else
-              const SizedBox(height: 18),
-
-            // Khung kết quả Trọng lượng chênh lệch (%)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: _precisionResultDecoration(
-                theme: theme,
-                accent: rawAccent,
-                hasResult: _devResult != null,
-              ),
-              child: _devResult == null
-                  ? Column(
-                      children: [
-                        Icon(
-                          Icons.compare_arrows_rounded,
-                          size: 28,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Nhập Chỉ số sợi và trọng lượng quay $_devSpindleCount cọc 100m để tính % chênh lệch',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'TRỌNG LƯỢNG CHÊNH LỆCH (${_devResult!.spindleCount} CỌC)',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.7,
-                            color: accent,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.end,
-                          spacing: 10,
-                          children: [
-                            Text(
-                              '${_devResult!.formatSignedPercent(decimals: 2)}%',
-                              style: theme.textTheme.displaySmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Text(
-                                '(1 số lẻ: ${_devResult!.formatSignedPercent(decimals: 1)}%)',
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _CvbMiniStat(
-                                label: 'TL khô thực tế',
-                                value: _devResult!.formattedActualDry3,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _CvbMiniStat(
-                                label: 'TL khô chuẩn',
-                                value: _devResult!.formattedStandardDry3,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          _devResult!.expression,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 14),
-                        _PrecisionResultActions(
-                          accent: rawAccent,
-                          onCopy: () => _copyText(
-                            '${_devResult!.formatSignedPercent(decimals: 2)}%',
-                          ),
-                          onSave: _saveWeightDeviationHistory,
-                        ),
-                      ],
-                    ),
-            ),
           ],
         ),
-      ),
+
+        const SizedBox(height: 14),
+
+        // Khung kết quả Trọng lượng chênh lệch (%)
+        if (_devResult != null)
+          _FormulaDetails(
+            lines: [_devResult!.expression],
+            onCopy: () => _copyText('${_devResult!.formatSignedPercent()}%'),
+            onSave: _saveWeightDeviationHistory,
+          ),
+      ],
     );
   }
 }
-

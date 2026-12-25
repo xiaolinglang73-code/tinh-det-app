@@ -31,421 +31,202 @@ extension _CoreYarnFormulaBuilder on FormulaScreenState {
     final coreGradient = AppTheme.formulaGradientById(
       FormulaDefinition.coreYarnFactorId,
     );
-    final rawAccent = coreGradient.colors.first;
-    final accent = theme.brightness == Brightness.dark
-        ? Color.lerp(rawAccent, Colors.white, 0.35)!
-        : rawAccent;
+    final accent = AppTheme.primaryOf(
+      theme.brightness == Brightness.dark,
+    );
     final res = _coreResult;
 
-    return LiquidGlassSurface(
-      borderRadius: 24,
-      tintColor: rawAccent,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 1. Chỉ số sợi
+        TextField(
+          key: const ValueKey('core_count_field'),
+          controller: _coreCountController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textInputAction: TextInputAction.next,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+          decoration: InputDecoration(
+            labelText: 'Chỉ số sợi (vd: 12)',
+            hintText: 'Ví dụ: 12',
+            prefixIcon: const Icon(Icons.tag_rounded, size: 19),
+            suffixIcon: _coreCountController.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear_rounded),
+                    onPressed: () => _coreCountController.clear(),
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: _coreQuickCounts.map((c) {
+            return QuickValuePill(
+              label: c,
+              selected: _coreCountController.text.trim() == c,
+              activeGradient: coreGradient,
+              onTap: () => _setCoreFieldText(_coreCountController, c),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 14),
+
+        // 2. Trọng lượng lõi (D)
+        TextField(
+          key: const ValueKey('core_denier_field'),
+          controller: _coreDenierController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textInputAction: TextInputAction.next,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+          decoration: InputDecoration(
+            labelText: 'Trọng lượng lõi D (vd: 40 hoặc 70)',
+            hintText: 'Ví dụ: 40',
+            prefixIcon: const Icon(Icons.layers_outlined, size: 19),
+            suffixIcon: _coreDenierController.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear_rounded),
+                    onPressed: () => _coreDenierController.clear(),
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: _coreQuickDeniers.map((d) {
+            return QuickValuePill(
+              label: '${d}D',
+              selected: _coreDenierController.text.trim() == d,
+              activeGradient: coreGradient,
+              onTap: () => _setCoreFieldText(_coreDenierController, d),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 14),
+
+        // 3. Bội số lõi + Nút mở Bảng tra 40D/70D (Sheet2)
+        Row(
           children: [
-            Row(
-              children: [
-                _FormulaHeaderIcon(
-                  icon: Icons.donut_large_rounded,
-                  accent: rawAccent,
+            Expanded(
+              child: Text(
+                'Bội số lõi (kéo giãn):',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Tính hiệu số sợi lõi',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Hiệu số BQ • Hồi ẩm BQ • TT trọng lượng khô TN',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            AppPressable(
+              onTap: _openCoreDraftLookupSheet,
+              child: Container(
+                key: const ValueKey('core_draft_table_button'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: accent.withValues(alpha: 0.35),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // 1. Chỉ số sợi
-            TextField(
-              key: const ValueKey('core_count_field'),
-              controller: _coreCountController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.next,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Chỉ số sợi (vd: 12)',
-                hintText: 'Ví dụ: 12',
-                prefixIcon: const Icon(Icons.tag_rounded, size: 19),
-                suffixIcon: _coreCountController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded),
-                        onPressed: () => _coreCountController.clear(),
-                      )
-                    : null,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: _coreQuickCounts.map((c) {
-                return QuickValuePill(
-                  label: c,
-                  selected: _coreCountController.text.trim() == c,
-                  activeGradient: coreGradient,
-                  onTap: () => _setCoreFieldText(_coreCountController, c),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 14),
-
-            // 2. Trọng lượng lõi (D)
-            TextField(
-              key: const ValueKey('core_denier_field'),
-              controller: _coreDenierController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.next,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Trọng lượng lõi D (vd: 40 hoặc 70)',
-                hintText: 'Ví dụ: 40',
-                prefixIcon: const Icon(Icons.layers_outlined, size: 19),
-                suffixIcon: _coreDenierController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded),
-                        onPressed: () => _coreDenierController.clear(),
-                      )
-                    : null,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: _coreQuickDeniers.map((d) {
-                return QuickValuePill(
-                  label: '${d}D',
-                  selected: _coreDenierController.text.trim() == d,
-                  activeGradient: coreGradient,
-                  onTap: () => _setCoreFieldText(_coreDenierController, d),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 14),
-
-            // 3. Bội số lõi + Nút mở Bảng tra 40D/70D (Sheet2)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Bội số lõi (kéo giãn):',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.table_view_rounded,
+                      size: 14,
+                      color: accent,
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                LiquidGlassPressable(
-                  onTap: _openCoreDraftLookupSheet,
-                  child: Container(
-                    key: const ValueKey('core_draft_table_button'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(
-                        color: accent.withValues(alpha: 0.35),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Bảng 40D / 70D',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: accent,
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.table_view_rounded,
-                          size: 14,
-                          color: accent,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Bảng 40D / 70D',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: accent,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              key: const ValueKey('core_draft_field'),
-              controller: _coreDraftController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.done,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
               ),
-              decoration: InputDecoration(
-                labelText: 'Bội số lõi (vd: 2.5)',
-                hintText: 'Ví dụ: 2.5',
-                errorText: _coreErrorText,
-                prefixIcon: const Icon(Icons.linear_scale_rounded, size: 19),
-                suffixIcon: _coreDraftController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded),
-                        onPressed: () => _coreDraftController.clear(),
-                      )
-                    : null,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: _coreQuickDrafts.map((r) {
-                return QuickValuePill(
-                  label: r,
-                  selected: _coreDraftController.text.trim() == r,
-                  activeGradient: coreGradient,
-                  onTap: () => _setCoreFieldText(_coreDraftController, r),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 18),
-
-            // Khu vực hiển thị kết quả tổng hợp
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: _precisionResultDecoration(
-                theme: theme,
-                accent: rawAccent,
-                hasResult: res != null,
-              ),
-              child: res == null
-                  ? Column(
-                      children: [
-                        Icon(
-                          Icons.donut_large_rounded,
-                          size: 28,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Nhập đủ Chỉ số sợi, Trọng lượng lõi (D) và Bội số lõi để tính',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'HIỆU SỐ BÌNH QUÂN',
-                                    style: TextStyle(
-                                      color: accent,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.6,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    res.formattedAverageFactor,
-                                    style:
-                                        theme.textTheme.displaySmall?.copyWith(
-                                      color: colorScheme.onSurface,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 30,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${res.formattedCoreFactor} + ${res.formattedFiberFactor}',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              width: 1,
-                              height: 54,
-                              margin: const EdgeInsets.symmetric(horizontal: 10),
-                              color: colorScheme.outlineVariant,
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'TT TRỌNG LƯỢNG KHÔ TN',
-                                    style: TextStyle(
-                                      color: accent,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    res.formattedStandardDryWeight,
-                                    style:
-                                        theme.textTheme.displaySmall?.copyWith(
-                                      color: colorScheme.onSurface,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 30,
-                                    ),
-                                  ),
-                                  Text(
-                                    '÷ hệ số ${res.formattedMoistureDivisor}',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _CoreStatBox(
-                                label: 'Hiệu số lõi (D÷9÷BS)',
-                                value: res.formattedCoreFactor,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _CoreStatBox(
-                                label: 'Hiệu số sợi (583.1÷CS)',
-                                value: res.formattedFiberFactor,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _CoreStatBox(
-                                label: 'Tỉ lệ sợi lõi',
-                                value:
-                                    '${res.formattedCoreRatio} (${res.formattedCorePercent}%)',
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _CoreStatBox(
-                                label: 'Tỉ lệ sợi bông',
-                                value:
-                                    '${res.formattedCottonRatio} (${res.formattedCottonPercent}%)',
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _CoreStatBox(
-                                label: 'Hồi ẩm lõi (×1.3%)',
-                                value: res.formattedCoreMoisture,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _CoreStatBox(
-                                label: 'Hồi ẩm bông (×8.5%)',
-                                value: res.formattedCottonMoisture,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _CoreStatBox(
-                                label: 'Hồi ẩm bình quân',
-                                value: '${res.formattedAverageMoisture}%',
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _CoreStatBox(
-                                label: 'Hệ số chia (HÂ÷10+10)',
-                                value: res.formattedMoistureDivisor,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        _PrecisionResultActions(
-                          accent: rawAccent,
-                          onCopy: () => _copyText(
-                            'HS BQ: ${res.formattedAverageFactor} | TT TL khô TN: ${res.formattedStandardDryWeight} | Hồi ẩm BQ: ${res.formattedAverageMoisture}%',
-                          ),
-                          onSave: _saveCoreYarnHistory,
-                        ),
-                      ],
-                    ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 8),
+        TextField(
+          key: const ValueKey('core_draft_field'),
+          controller: _coreDraftController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textInputAction: TextInputAction.done,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+          decoration: InputDecoration(
+            labelText: 'Bội số lõi (vd: 2.5)',
+            hintText: 'Ví dụ: 2.5',
+            errorText: _coreErrorText,
+            prefixIcon: const Icon(Icons.linear_scale_rounded, size: 19),
+            suffixIcon: _coreDraftController.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear_rounded),
+                    onPressed: () => _coreDraftController.clear(),
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: _coreQuickDrafts.map((r) {
+            return QuickValuePill(
+              label: r,
+              selected: _coreDraftController.text.trim() == r,
+              activeGradient: coreGradient,
+              onTap: () => _setCoreFieldText(_coreDraftController, r),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 18),
+
+        // Khu vực hiển thị kết quả tổng hợp
+        if (res != null)
+          _FormulaDetails(
+            stats: [
+              ('Hiệu số lõi (D÷9÷BS)', res.formattedCoreFactor),
+              ('Hiệu số sợi (583.1÷CS)', res.formattedFiberFactor),
+              (
+                'Tỉ lệ sợi lõi',
+                '${res.formattedCoreRatio} (${res.formattedCorePercent}%)',
+              ),
+              (
+                'Tỉ lệ sợi bông',
+                '${res.formattedCottonRatio} (${res.formattedCottonPercent}%)',
+              ),
+              ('Hồi ẩm lõi (×1.3%)', res.formattedCoreMoisture),
+              ('Hồi ẩm bông (×8.5%)', res.formattedCottonMoisture),
+              ('Hồi ẩm bình quân', '${res.formattedAverageMoisture}%'),
+              ('Hệ số chia (HÂ÷10+10)', res.formattedMoistureDivisor),
+            ],
+            onCopy: () => _copyText(
+              'HS BQ: ${res.formattedAverageFactor} | TT TL khô TN: ${res.formattedStandardDryWeight} | Hồi ẩm BQ: ${res.formattedAverageMoisture}%',
+            ),
+            onSave: _saveCoreYarnHistory,
+          ),
+      ],
     );
-  }
-}
-
-class _CoreStatBox extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _CoreStatBox({
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return _CvbMiniStat(label: label, value: value);
   }
 }
 
@@ -512,7 +293,7 @@ class _CoreDraftLookupModalState extends State<_CoreDraftLookupModal> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.82,
       ),
-      child: LiquidGlassSheetFrame(
+      child: AppSheetFrame(
         borderRadius: 26,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Column(
@@ -579,7 +360,8 @@ class _CoreDraftLookupModalState extends State<_CoreDraftLookupModal> {
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                 isDense: true,
-                hintText: 'Lọc theo thông số đo hoặc bội số (vd: 14.4 hoặc 2.50)...',
+                hintText:
+                    'Lọc theo thông số đo hoặc bội số (vd: 14.4 hoặc 2.50)...',
                 prefixIcon: const Icon(Icons.search_rounded, size: 19),
                 suffixIcon: _query.isNotEmpty
                     ? IconButton(
@@ -604,7 +386,8 @@ class _CoreDraftLookupModalState extends State<_CoreDraftLookupModal> {
                 color: isDark
                     ? AppTheme.spec.darkTintSurface
                     : AppTheme.spec.lightTintSurface,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 child: Row(
                   children: [
                     Expanded(

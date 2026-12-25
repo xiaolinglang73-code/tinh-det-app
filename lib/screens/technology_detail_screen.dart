@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/technology_item.dart';
 import '../services/technology_storage.dart';
 import '../theme/app_theme.dart';
-import '../widgets/liquid_glass.dart';
+import '../widgets/app_surface.dart';
 import '../widgets/modern_controls.dart';
 import '../widgets/zoomable_photo_gallery.dart';
 import 'ai_chat_screen.dart';
@@ -348,9 +348,8 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
               // Thẻ thông tin công nghệ gọn gàng chuẩn Liquid Glass
               SizedBox(
                 width: double.infinity,
-                child: LiquidGlassSurface(
+                child: AppSurface(
                   borderRadius: 22,
-                  tintColor: AppTheme.techGradient.colors.first,
                   padding: const EdgeInsets.all(16),
                   child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

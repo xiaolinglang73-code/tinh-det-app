@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/app_backup_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/liquid_glass.dart';
+import '../widgets/app_surface.dart';
 import '../widgets/modern_controls.dart';
 
 /// Mở hộp thoại Sao lưu & Khôi phục dữ liệu toàn bộ ứng dụng (.zip).
@@ -180,7 +180,7 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           backgroundColor:
-              isError ? const Color(0xFFD14B4B) : const Color(0xFF2B6B68),
+              isError ? const Color(0xFFD6402F) : const Color(0xFF08694D),
           content: Text(msg),
         ),
       );
@@ -192,7 +192,7 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
     final isDark = theme.brightness == Brightness.dark;
     final preview = _pendingPreview;
 
-    return LiquidGlassSheetFrame(
+    return AppSheetFrame(
       borderRadius: 26,
       child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
@@ -256,7 +256,7 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
                 decoration: BoxDecoration(
                   color: isDark
                       ? const Color(0xFF222A3B)
-                      : const Color(0xFFF5F7FB),
+                      : const Color(0xFFF2F2F5),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
@@ -311,10 +311,10 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
                   decoration: BoxDecoration(
                     color: isDark
                         ? const Color(0xFF1E2D36)
-                        : const Color(0xFFEEF7F6),
+                        : const Color(0xFFF2F2F5),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: AppTheme.speedGradient.colors.first.withAlpha(80),
+                      color: AppTheme.primaryBlue.withAlpha(80),
                     ),
                   ),
                   child: Column(
@@ -390,10 +390,10 @@ class _MiniStatChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF2B354B) : Colors.white,
+        color: isDark ? const Color(0xFF2C3049) : Colors.white,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark ? const Color(0xFF394662) : const Color(0xFFE0E6F0),
+          color: isDark ? const Color(0xFF394662) : const Color(0xFFDFE0E8),
         ),
       ),
       child: Text(

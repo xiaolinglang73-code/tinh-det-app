@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/calculation_history.dart';
+import 'safe_json_file.dart';
 
 /// Lưu trữ offline danh sách phép tính gần đây để không bị mất khi đóng app.
 class CalculationHistoryStorage {
@@ -40,26 +41,27 @@ class CalculationHistoryStorage {
     return File(p.join(_cachedBaseDir!.path, _fileName));
   }
 
+  static List<CalculationHistoryItem> _decode(String raw) {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) {
+      throw const FormatException('Dữ liệu không phải danh sách.');
+    }
+    return decoded
+        .whereType<Map>()
+        .map(
+          (e) => CalculationHistoryItem.fromJson(Map<String, dynamic>.from(e)),
+        )
+        .take(maxItems)
+        .toList();
+  }
+
   Future<List<CalculationHistoryItem>> loadAll() async {
     if (_useMemoryStore) {
       return List<CalculationHistoryItem>.from(_memoryItems);
     }
     try {
       final file = await _getDataFile();
-      if (!await file.exists()) return [];
-      final raw = await file.readAsString();
-      if (raw.trim().isEmpty) return [];
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return [];
-      return decoded
-          .whereType<Map>()
-          .map(
-            (e) => CalculationHistoryItem.fromJson(
-              Map<String, dynamic>.from(e),
-            ),
-          )
-          .take(maxItems)
-          .toList();
+      return await SafeJsonFile.read(file, _decode) ?? [];
     } catch (_) {
       return [];
     }
@@ -73,9 +75,9 @@ class CalculationHistoryStorage {
     }
     try {
       final file = await _getDataFile();
-      await file.writeAsString(
+      await SafeJsonFile.write(
+        file,
         jsonEncode(capped.map((e) => e.toJson()).toList()),
-        flush: true,
       );
     } catch (_) {
       // Bỏ qua trong môi trường test chưa cấu hình path_provider

@@ -9,11 +9,10 @@ class _AiTypingBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: LiquidGlassSurface(
+      child: AppSurface(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         borderRadius: 18,
-        tintColor: AppTheme.aiGradient.colors.first,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -22,7 +21,7 @@ class _AiTypingBubble extends StatelessWidget {
               height: 16,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: AppTheme.aiGradient.colors.first,
+                color: AppTheme.primaryBlue,
               ),
             ),
             const SizedBox(width: 10),
@@ -142,7 +141,7 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
-        child: LiquidGlassSheetFrame(
+        child: AppSheetFrame(
           borderRadius: 26,
           child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
@@ -184,10 +183,10 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF3E947A).withAlpha(24),
+                    color: const Color(0xFF12866A).withAlpha(24),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: const Color(0xFF3E947A).withAlpha(80),
+                      color: const Color(0xFF12866A).withAlpha(80),
                     ),
                   ),
                   child: const Row(
@@ -195,7 +194,7 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                       Icon(
                         Icons.verified_rounded,
                         size: 18,
-                        color: Color(0xFF3E947A),
+                        color: Color(0xFF12866A),
                       ),
                       SizedBox(width: 8),
                       Expanded(
@@ -265,20 +264,20 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                     padding: const EdgeInsets.only(bottom: 7),
                     child: Material(
                       color: selected
-                          ? AppTheme.aiGradient.colors.first.withAlpha(
+                          ? AppTheme.primaryBlue.withAlpha(
                               isDark ? 38 : 20,
                             )
                           : (isDark
-                                ? const Color(0xFF212B3E)
-                                : const Color(0xFFF6F8FC)),
+                                ? const Color(0xFF171A2C)
+                                : const Color(0xFFF2F2F5)),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(13),
                         side: BorderSide(
                           color: selected
-                              ? AppTheme.aiGradient.colors.first
+                              ? AppTheme.primaryBlue
                               : (isDark
-                                    ? const Color(0xFF2D384F)
-                                    : const Color(0xFFE3E7F0)),
+                                    ? const Color(0xFF2C3049)
+                                    : const Color(0xFFDFE0E8)),
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -297,7 +296,7 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                                     : Icons.radio_button_off_rounded,
                                 size: 19,
                                 color: selected
-                                    ? AppTheme.aiGradient.colors.first
+                                    ? AppTheme.primaryBlue
                                     : Colors.grey,
                               ),
                               const SizedBox(width: 10),
@@ -333,8 +332,8 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: (_statusIsError
-                            ? const Color(0xFFD65A5A)
-                            : const Color(0xFF3E947A))
+                            ? const Color(0xFFD6402F)
+                            : const Color(0xFF12866A))
                         .withAlpha(24),
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -343,8 +342,8 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                     style: TextStyle(
                       fontSize: 12,
                       color: _statusIsError
-                          ? const Color(0xFFD65A5A)
-                          : const Color(0xFF3E947A),
+                          ? const Color(0xFFD6402F)
+                          : const Color(0xFF12866A),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -427,7 +426,7 @@ class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.78,
       ),
-      child: LiquidGlassSheetFrame(
+      child: AppSheetFrame(
         borderRadius: 26,
         child: Column(
           children: [
@@ -487,10 +486,10 @@ class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
                   }
                   return Material(
                     color: selected
-                        ? AppTheme.aiGradient.colors.first.withAlpha(24)
+                        ? AppTheme.primaryBlue.withAlpha(24)
                         : (isDark
-                              ? const Color(0xFF212B3E)
-                              : const Color(0xFFF6F8FC)),
+                              ? const Color(0xFF171A2C)
+                              : const Color(0xFFF2F2F5)),
                     borderRadius: BorderRadius.circular(14),
                     clipBehavior: Clip.antiAlias,
                     child: ListTile(
@@ -511,7 +510,7 @@ class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
                                   ),
                                 )
                               : Container(
-                                  color: AppTheme.aiGradient.colors.first
+                                  color: AppTheme.primaryBlue
                                       .withAlpha(40),
                                   child: const Icon(Icons.image_outlined),
                                 ),
@@ -532,7 +531,7 @@ class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
                       trailing: selected
                           ? Icon(
                               Icons.check_circle_rounded,
-                              color: AppTheme.aiGradient.colors.first,
+                              color: AppTheme.primaryBlue,
                             )
                           : const Icon(Icons.chevron_right_rounded),
                     ),
@@ -589,16 +588,16 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
     return '$dd/$mm/${dt.year} • $hh:$min';
   }
 
-  Color _verdictColor(AiSessionVerdict verdict) {
+  Color _verdictColor(AiSessionVerdict verdict, bool isDark) {
     switch (verdict) {
       case AiSessionVerdict.matched:
-        return const Color(0xFF3E947A);
+        return AppTone.ok(isDark).fg;
       case AiSessionVerdict.mismatch:
-        return const Color(0xFFCC6852);
+        return AppTone.bad(isDark).fg;
       case AiSessionVerdict.unclear:
-        return const Color(0xFFC49250);
+        return AppTone.warn(isDark).fg;
       case AiSessionVerdict.info:
-        return const Color(0xFF5376C4);
+        return AppTheme.primaryOf(isDark);
     }
   }
 
@@ -639,7 +638,7 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.84,
       ),
-      child: LiquidGlassSheetFrame(
+      child: AppSheetFrame(
         borderRadius: 26,
         child: Column(
           children: [
@@ -696,11 +695,11 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                   ),
                   decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF1F2B3F)
-                        : const Color(0xFFF0F5FB),
+                        ? const Color(0xFF171A2C)
+                        : const Color(0xFFF2F2F5),
                     borderRadius: BorderRadius.circular(13),
                     border: Border.all(
-                      color: AppTheme.aiGradient.colors.first.withAlpha(65),
+                      color: AppTheme.primaryBlue.withAlpha(65),
                     ),
                   ),
                   child: Column(
@@ -778,15 +777,15 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                         final session = filtered[index];
                         final isCurrent = session.id == widget.activeSessionId;
                         final attCount = session.totalAttachmentCount;
-                        final vColor = _verdictColor(session.verdict);
+                        final vColor = _verdictColor(session.verdict, isDark);
                         return Material(
                           color: isCurrent
-                              ? AppTheme.aiGradient.colors.first.withAlpha(
+                              ? AppTheme.primaryBlue.withAlpha(
                                   isDark ? 34 : 20,
                                 )
                               : (isDark
-                                    ? const Color(0xFF212B3E)
-                                    : const Color(0xFFF6F8FC)),
+                                    ? const Color(0xFF171A2C)
+                                    : const Color(0xFFF2F2F5)),
                           borderRadius: BorderRadius.circular(14),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
@@ -847,10 +846,7 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                                                       vertical: 2,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: AppTheme
-                                                      .aiGradient
-                                                      .colors
-                                                      .first
+                                                  color: AppTheme.primaryBlue
                                                       .withAlpha(32),
                                                   borderRadius:
                                                       BorderRadius.circular(8),
@@ -860,10 +856,7 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                                                   style: TextStyle(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
-                                                    color: AppTheme
-                                                        .aiGradient
-                                                        .colors
-                                                        .first,
+                                                    color: AppTheme.primaryBlue,
                                                   ),
                                                 ),
                                               ),
@@ -906,8 +899,8 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                                                     ),
                                                 decoration: BoxDecoration(
                                                   color: isDark
-                                                      ? const Color(0xFF2B354B)
-                                                      : const Color(0xFFE8EEF8),
+                                                      ? const Color(0xFF2C3049)
+                                                      : const Color(0xFFF2F2F5),
                                                   borderRadius:
                                                       BorderRadius.circular(6),
                                                 ),
@@ -975,7 +968,6 @@ class _OrderPhotoSlotCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final IconData icon;
-  final Color accent;
   final List<String> paths;
   final bool isDark;
   final VoidCallback onTap;
@@ -986,7 +978,6 @@ class _OrderPhotoSlotCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.icon,
-    required this.accent,
     required this.paths,
     required this.isDark,
     required this.onTap,
@@ -997,65 +988,46 @@ class _OrderPhotoSlotCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final hasPhotos = paths.isNotEmpty;
-    final bg = hasPhotos
-        ? accent.withAlpha(isDark ? 34 : 18)
-        : (isDark ? const Color(0xFF212B3E) : const Color(0xFFF6F8FC));
-    final border = hasPhotos
-        ? accent.withAlpha(150)
-        : (isDark ? const Color(0xFF2F3B52) : const Color(0xFFE0E5F0));
+    final ok = AppTone.ok(isDark);
 
     return Material(
-      color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: border, width: hasPhotos ? 1.2 : 0.9),
-      ),
+      color: AppTheme.fillOf(isDark),
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+        child: SizedBox(
+          height: 96,
           child: Stack(
             children: [
-              Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      width: 28,
-                      height: 32,
-                      child: hasPhotos
-                          ? CachedFileThumb(
-                              file: File(paths.first),
-                              width: 28,
-                              height: 32,
-                              fallback: Container(
-                                color: accent.withAlpha(40),
-                                child: Icon(icon, size: 16, color: accent),
-                              ),
-                            )
-                          : Container(
-                              color: accent.withAlpha(24),
-                              child: Icon(icon, size: 16, color: accent),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Column(
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (hasPhotos)
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: ok.bg,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.check_rounded, size: 18, color: ok.fg),
+                      )
+                    else
+                      Icon(icon, size: 24, color: AppTheme.primaryOf(isDark)),
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: hasPhotos
-                                ? accent
-                                : theme.textTheme.bodyMedium?.color,
                           ),
                         ),
                         Text(
@@ -1063,33 +1035,25 @@ class _OrderPhotoSlotCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 10,
-                            fontWeight:
-                                hasPhotos ? FontWeight.w600 : FontWeight.w400,
+                            fontSize: 12.5,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               if (hasPhotos)
                 Positioned(
-                  right: -2,
-                  top: -2,
-                  child: GestureDetector(
-                    onTap: onClear,
-                    child: Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.black87 : Colors.black54,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        size: 11,
-                        color: Colors.white,
-                      ),
+                  right: 0,
+                  top: 0,
+                  child: IconButton(
+                    tooltip: 'Xóa ảnh $title',
+                    onPressed: onClear,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: AppTheme.mutedOf(isDark),
                     ),
                   ),
                 ),

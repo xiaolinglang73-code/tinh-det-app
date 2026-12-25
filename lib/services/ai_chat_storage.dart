@@ -7,11 +7,14 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/ai_chat_message.dart';
+import 'safe_json_file.dart';
 import 'technology_storage.dart';
 
 List<AiChatSession> _decodeChatSessionsIsolate(String raw) {
   final decoded = jsonDecode(raw);
-  if (decoded is! List) return [];
+  if (decoded is! List) {
+    throw const FormatException('Dữ liệu không phải danh sách.');
+  }
   final sessions = decoded
       .whereType<Map>()
       .map((e) => AiChatSession.fromJson(Map<String, dynamic>.from(e)))
@@ -149,14 +152,16 @@ class AiChatStorage {
 
   Future<List<AiChatSession>?> _loadSessionsFromDisk() async {
     try {
-      final file = await _getDataFile();
-      if (!await file.exists()) return [];
-      final raw = await file.readAsString();
-      if (raw.trim().isEmpty) return [];
-      if (raw.length > 64 * 1024) {
-        return await compute(_decodeChatSessionsIsolate, raw);
-      }
-      return _decodeChatSessionsIsolate(raw);
+      return await SafeJsonFile.read(
+            await _getDataFile(),
+            (raw) => raw.length > 64 * 1024
+                ? compute(_decodeChatSessionsIsolate, raw)
+                : _decodeChatSessionsIsolate(raw),
+          ) ??
+          [];
+    } on FileSystemException {
+      // Tạm thời không đọc được: báo lỗi thay vì coi là trống để không ghi đè dữ liệu cũ.
+      rethrow;
     } catch (_) {
       return null;
     }
@@ -184,7 +189,7 @@ class AiChatStorage {
       final encoded = capped.length > 20
           ? await compute(_encodeChatSessionsIsolate, jsonList)
           : jsonEncode(jsonList);
-      await file.writeAsString(encoded, flush: true);
+      await SafeJsonFile.write(file, encoded);
     } catch (_) {
       // Bỏ qua trong môi trường test chưa cấu hình path_provider
     }

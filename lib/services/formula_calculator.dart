@@ -218,15 +218,23 @@ class FlatPulleyResult {
       FormulaCalculator.formatOneDecimal(roundedOneDecimal);
 }
 
+/// Cách xác định TL khô tiêu chuẩn khi tính Trọng lượng chênh lệch (%).
+enum WeightDeviationBasis {
+  /// Từ Chỉ số sợi: round1(583.1 / Chỉ số) / 10.85
+  yarnCount,
+
+  /// Nhập thẳng TL khô tiêu chuẩn
+  standardDryWeight,
+
+  /// Từ Hiệu số sợi lõi: Hiệu số bình quân / Hệ số chia hồi ẩm
+  coreYarnFactor,
+}
+
 class WeightDeviationResult {
-  final ParsedYarnInput yarnCountInput;
   final int spindleCount;
   final double totalSpindlesWeight;
 
-  /// Hiệu số sợi làm tròn 1 số lẻ = round1(583.1 / Chỉ số)
-  final double yarnFactor;
-
-  /// Trọng lượng khô tiêu chuẩn (làm tròn 3 số lẻ) = round3(Hiệu số sợi / 10.85)
+  /// Trọng lượng khô tiêu chuẩn (làm tròn 3 số lẻ)
   final double standardDryWeight;
 
   /// Trọng lượng khô thực tế 1 cọc 100m = Quay N cọc 100m / N / 1.064
@@ -238,10 +246,8 @@ class WeightDeviationResult {
   final String expression;
 
   const WeightDeviationResult({
-    required this.yarnCountInput,
     required this.spindleCount,
     required this.totalSpindlesWeight,
-    required this.yarnFactor,
     required this.standardDryWeight,
     required this.actualDryWeight,
     required this.deviationPercent,
@@ -665,18 +671,34 @@ class FormulaCalculator {
     required String rawSixSpindlesWeight,
     int spindleCount = kDefaultSpindlesCount,
   }) {
-    if (spindleCount < 1 || spindleCount > kMaxSpindlesCount) return null;
-
     final stdResult = calculateStandardDryWeight(
       rawInput: rawYarnCount,
       inputMode: StandardDryWeightInputMode.fromYarnCount,
     );
+    if (stdResult == null) return null;
+
+    return calculateWeightDeviationFromStandard(
+      standardDryWeight: stdResult.roundedDryWeight,
+      rawSpindlesWeight: rawSixSpindlesWeight,
+      spindleCount: spindleCount,
+    );
+  }
+
+  /// Tính Trọng lượng chênh lệch (%) khi đã có TL khô tiêu chuẩn
+  /// (nhập thẳng hoặc lấy từ công thức Hiệu số sợi lõi), làm tròn 3 số lẻ trước khi tính.
+  static WeightDeviationResult? calculateWeightDeviationFromStandard({
+    required double standardDryWeight,
+    required String rawSpindlesWeight,
+    int spindleCount = kDefaultSpindlesCount,
+  }) {
+    if (spindleCount < 1 || spindleCount > kMaxSpindlesCount) return null;
+
     final totalWeight =
-        parseInput(rawSixSpindlesWeight, allowPlySyntax: false)?.effectiveValue;
+        parseInput(rawSpindlesWeight, allowPlySyntax: false)?.effectiveValue;
 
-    if (stdResult == null || totalWeight == null) return null;
+    if (totalWeight == null || !standardDryWeight.isFinite) return null;
 
-    final stdDry = stdResult.roundedDryWeight;
+    final stdDry = roundHalfUp(standardDryWeight, 3);
     if (stdDry <= 0) return null;
 
     final actualDry = totalWeight / spindleCount / kActualMoistureDivisor;
@@ -697,10 +719,8 @@ class FormulaCalculator {
         '(($totalStr ÷ $spindleCount ÷ 1.064) − $stdStr) ÷ $stdStr × 100 = ($actualStr − $stdStr) ÷ $stdStr × 100 = $devStr%';
 
     return WeightDeviationResult(
-      yarnCountInput: stdResult.input,
       spindleCount: spindleCount,
       totalSpindlesWeight: totalWeight,
-      yarnFactor: stdResult.yarnFactorUsed,
       standardDryWeight: stdDry,
       actualDryWeight: actualDry,
       deviationPercent: deviation,

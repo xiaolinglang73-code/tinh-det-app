@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/formula_calculator.dart';
 import '../theme/app_theme.dart';
-import 'liquid_glass.dart';
+import 'app_surface.dart';
 
 class StandardYarnRowData {
   final String countLabel;
@@ -136,9 +136,8 @@ class _StandardYarnTableCardState extends State<StandardYarnTableCard> {
         : AppTheme.spec.lightTintSurface.withValues(alpha: 0.42);
     final tableGrad = AppTheme.speedGradient;
 
-    return LiquidGlassSurface(
+    return AppSurface(
       borderRadius: 24,
-      tintColor: tableGrad.colors.first,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -195,10 +194,6 @@ class _StandardYarnTableCardState extends State<StandardYarnTableCard> {
                 hintText: 'Tìm nhanh chỉ số (vd: 39.2, 30, 5.5)...',
                 prefixIcon: const Icon(Icons.search_rounded),
                 isDense: true,
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
                 suffixIcon: _query.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear_rounded),

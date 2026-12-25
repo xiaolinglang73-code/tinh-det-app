@@ -10,7 +10,7 @@ import '../services/speed_excel_parser.dart';
 import '../services/speed_storage.dart';
 import '../theme/app_theme.dart';
 import '../utils/vietnamese_search.dart';
-import '../widgets/liquid_glass.dart';
+import '../widgets/app_surface.dart';
 import '../widgets/modern_controls.dart';
 
 part 'speed_table_rows.dart';
@@ -71,6 +71,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
   SpeedDataset _dataset = const SpeedDataset();
   bool _isLoading = true;
   bool _isImporting = false;
+  bool _loadFailed = false;
   bool _showBannerNotes = false;
   bool _showFilterBar = true;
   bool _isExcelTableView = true;
@@ -150,11 +151,18 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
 
   Future<void> reloadData() => _loadDataset();
 
+  /// Đặt con trỏ vào ô tìm kiếm (mở từ Trang chủ).
+  void focusSearch() {
+    if (_dataset.entries.isNotEmpty) _searchFocusNode.requestFocus();
+  }
+
   Future<void> _loadDataset() async {
     SpeedDataset loaded = const SpeedDataset();
     try {
       loaded = await SpeedStorage.instance.loadDataset();
+      _loadFailed = false;
     } catch (_) {
+      _loadFailed = true;
       loaded = const SpeedDataset();
     }
     if (!mounted) return;
@@ -412,6 +420,13 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
     });
 
     try {
+      // Lần mở trước chưa đọc được dữ liệu cũ thì phải đọc lại, tránh ghi đè.
+      if (_loadFailed) {
+        final stored = await SpeedStorage.instance.loadDataset();
+        if (!mounted) return;
+        _loadFailed = false;
+        setState(() => _applyDatasetState(stored));
+      }
       final useSync =
           widget.forceSyncParseForTest || bytes.lengthInBytes < 32 * 1024;
       final previews = useSync
@@ -487,19 +502,13 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
           entries: newEntries,
         );
       } else {
-        final mergedMap = <String, SpeedEntry>{
-          for (final existing in _dataset.entries) existing.id: existing,
-        };
-        for (final item in newEntries) {
-          mergedMap[item.id] = item;
-        }
         final sheetMap = <String, SpeedSheetSummary>{
           for (final s in _dataset.sheets) s.name: s,
         };
         for (final s in newSummaries) {
           sheetMap[s.name] = s;
         }
-        final mergedEntries = mergedMap.values.toList();
+        final mergedEntries = SpeedEntry.merge(_dataset.entries, newEntries);
         final countsBySheet = <String, int>{};
         for (final entry in mergedEntries) {
           countsBySheet[entry.sheetName] =
@@ -573,7 +582,15 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
     );
     if (saved == null || !mounted) return;
 
-    final next = await SpeedStorage.instance.upsertEntry(saved);
+    final SpeedDataset next;
+    try {
+      next = await SpeedStorage.instance.upsertEntry(saved);
+    } catch (_) {
+      if (mounted) {
+        _showSnack('Chưa lưu được dòng này. Vui lòng thử lại.', isError: true);
+      }
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _applyDatasetState(next);
@@ -585,7 +602,15 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
   }
 
   Future<void> _deleteEntry(SpeedEntry entry) async {
-    final next = await SpeedStorage.instance.deleteEntry(entry.id);
+    final SpeedDataset next;
+    try {
+      next = await SpeedStorage.instance.deleteEntry(entry.id);
+    } catch (_) {
+      if (mounted) {
+        _showSnack('Chưa xóa được dòng này. Vui lòng thử lại.', isError: true);
+      }
+      return;
+    }
     if (!mounted) return;
     setState(() {
       if (_selectedSheet != null &&
@@ -614,7 +639,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFD65A5A),
+              backgroundColor: const Color(0xFFD6402F),
             ),
             child: const Text('Xóa tất cả'),
           ),
@@ -648,7 +673,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           backgroundColor:
-              isError ? const Color(0xFFD14B4B) : const Color(0xFF2B6B68),
+              isError ? const Color(0xFFD6402F) : const Color(0xFF08694D),
           content: Text(message),
         ),
       );
@@ -695,7 +720,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
       backgroundColor: Colors.transparent,
       builder: (context) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        final bg = isDark ? const Color(0xFF1A202E) : Colors.white;
+        final bg = isDark ? const Color(0xFF171A2C) : Colors.white;
 
         return SafeArea(
           child: Container(
@@ -872,59 +897,22 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        titleSpacing: 16,
-        title: Row(
-          children: [
-            Flexible(
-              child: Text(
-                'Bảng tốc độ',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            if (!_isLoading && _dataset.entries.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppTheme.speedGradient.colors.first.withAlpha(32),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '${_dataset.entries.length}',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.speedGradient.colors.first,
-                  ),
-                ),
-              ),
-          ],
-        ),
+        titleSpacing: 20,
+        title: const Text('Bảng tốc độ'),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 2),
-            child: Tooltip(
-              message: 'Cập nhật bảng từ file Excel (.xlsx)',
-              child: GradientPillButton(
-                label: _isImporting ? 'Đang đọc...' : 'Nhập Excel',
-                icon: _isImporting
-                    ? Icons.hourglass_top_rounded
-                    : Icons.upload_file_rounded,
-                gradient: AppTheme.speedGradient,
-                compact: true,
-                onPressed: _isImporting ? null : _importFromExcel,
-              ),
-            ),
+          RoundIconButton(
+            icon: _isImporting
+                ? Icons.hourglass_top_rounded
+                : Icons.upload_file_rounded,
+            tooltip: 'Nhập file Excel (.xlsx)',
+            onPressed: _isImporting ? null : _importFromExcel,
           ),
-          IconButton(
+          const SizedBox(width: 4),
+          RoundIconButton(
+            icon: Icons.add_rounded,
             tooltip: 'Thêm dòng mới',
-            visualDensity: VisualDensity.compact,
+            primary: true,
             onPressed: () => _openEditModal(null),
-            icon: const Icon(Icons.add_circle_outline_rounded),
           ),
           if (_dataset.entries.isNotEmpty)
             PopupMenuButton<String>(
@@ -996,12 +984,12 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                       Icon(
                         Icons.delete_outline_rounded,
                         size: 18,
-                        color: Color(0xFFD65A5A),
+                        color: Color(0xFFD6402F),
                       ),
                       SizedBox(width: 8),
                       Text(
                         'Xóa toàn bộ bảng',
-                        style: TextStyle(color: Color(0xFFD65A5A)),
+                        style: TextStyle(color: Color(0xFFD6402F)),
                       ),
                     ],
                   ),
@@ -1019,7 +1007,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                 if (_dataset.sourceFileName.isNotEmpty && _query.isEmpty)
                   Padding(
                     key: const ValueKey('speed_source_bar'),
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
                     child: Row(
                       children: [
                         Icon(
@@ -1034,7 +1022,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                           ),
                         ),
@@ -1051,16 +1039,16 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                                 vertical: 2.5,
                               ),
                               decoration: BoxDecoration(
-                                color: AppTheme.speedGradient.colors.first
+                                color: AppTheme.primaryBlue
                                     .withAlpha(22),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
                                 _showBannerNotes ? 'Ẩn lưu ý' : 'Xem lưu ý',
                                 style: TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: AppTheme.speedGradient.colors.first,
+                                  color: AppTheme.primaryOf(isDark),
                                 ),
                               ),
                             ),
@@ -1071,7 +1059,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                 if (_showBannerNotes && activeBanners.isNotEmpty)
                   Padding(
                     key: const ValueKey('speed_banner_notes'),
-                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 5),
+                    padding: const EdgeInsets.fromLTRB(20, 2, 20, 5),
                     child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
@@ -1080,12 +1068,12 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: isDark
-                            ? const Color(0xFF1F2B38)
+                            ? const Color(0xFF171A2C)
                             : const Color(0xFFFFF8EC),
                         borderRadius: BorderRadius.circular(11),
                         border: Border.all(
                           color: isDark
-                              ? const Color(0xFF394A5C)
+                              ? const Color(0xFF2C3049)
                               : const Color(0xFFF0DCB6),
                           width: 0.9,
                         ),
@@ -1109,7 +1097,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 13,
                                 height: 1.32,
                                 fontWeight: FontWeight.w500,
                                 color: isDark
@@ -1124,35 +1112,22 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                   ),
                 Padding(
                   key: const ValueKey('speed_search_bar'),
-                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                  padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
                   child: Row(
                     children: [
                       Expanded(
-                        child: LiquidGlassSurface(
-                          enableBlur: true,
-                          borderRadius: 16,
-                          tintColor: AppTheme.speedGradient.colors.first,
-                          child: TextField(
+                        child: TextField(
                             key: const ValueKey('speed_search_field'),
                             controller: _searchController,
                             focusNode: _searchFocusNode,
                             textInputAction: TextInputAction.search,
                             decoration: InputDecoration(
-                              isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              filled: false,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
                               prefixIcon: const Icon(
                                 Icons.search_rounded,
                                 size: 19,
                               ),
                               hintText:
-                                  'Tìm mã hàng, máy, chỉ số, JC/C, tốc độ...',
+                                  'Mã hàng, số máy, tốc độ',
                               suffixIcon: _query.isNotEmpty
                                   ? IconButton(
                                       icon: const Icon(
@@ -1167,7 +1142,6 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                                   : null,
                             ),
                           ),
-                        ),
                       ),
                       const SizedBox(width: 7),
                       Tooltip(
@@ -1181,45 +1155,25 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                               _showFilterBar = !_showFilterBar;
                             });
                           },
-                          child: (_showFilterBar && _hasActiveFilters)
-                              ? Container(
-                                  width: 42,
-                                  height: 42,
-                                  decoration: BoxDecoration(
-                                    gradient: AppTheme.speedGradient,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: const Color.fromRGBO(
-                                        255,
-                                        255,
-                                        255,
-                                        0.38,
-                                      ),
-                                      width: 0.9,
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.filter_list_off_rounded,
-                                    size: 19,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : LiquidGlassSurface(
-                                  enableBlur: true,
-                                  borderRadius: 14,
-                                  tintColor: AppTheme.speedGradient.colors.first,
-                                  child: SizedBox(
-                                    width: 42,
-                                    height: 42,
-                                    child: Icon(
-                                      _showFilterBar
-                                          ? Icons.filter_list_off_rounded
-                                          : Icons.tune_rounded,
-                                      size: 19,
-                                      color: AppTheme.speedGradient.colors.first,
-                                    ),
-                                  ),
-                                ),
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: _hasActiveFilters
+                                  ? AppTheme.spec.primary
+                                  : AppTheme.fillOf(isDark),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Icon(
+                              _showFilterBar
+                                  ? Icons.filter_list_off_rounded
+                                  : Icons.tune_rounded,
+                              size: 21,
+                              color: _hasActiveFilters
+                                  ? Colors.white
+                                  : AppTheme.inkOf(isDark),
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -1228,7 +1182,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                 if (_showFilterBar)
                   Padding(
                     key: const ValueKey('speed_filter_bar'),
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
                     child: Align(
                     alignment: Alignment.centerLeft,
                     child: Wrap(
@@ -1347,8 +1301,12 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                               },
                             ),
                           ),
-                        GestureDetector(
+                        _FilterDropdownPill(
                           key: const ValueKey('speed_filter_latest_only'),
+                          label: 'Mới nhất/máy',
+                          active: _dedupeLatestPerMachine,
+                          icon: Icons.update_rounded,
+                          showArrow: false,
                           onTap: () {
                             setState(() {
                               _dedupeLatestPerMachine =
@@ -1357,57 +1315,6 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                             });
                             _jumpToTop();
                           },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 140),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: _dedupeLatestPerMachine
-                                  ? AppTheme.speedGradient
-                                  : null,
-                              color: _dedupeLatestPerMachine
-                                  ? null
-                                  : (isDark
-                                        ? const Color(0xFF1E2636)
-                                        : Colors.white),
-                              borderRadius: BorderRadius.circular(18),
-                              border: _dedupeLatestPerMachine
-                                  ? null
-                                  : Border.all(
-                                      color: isDark
-                                          ? const Color(0xFF2E384D)
-                                          : const Color(0xFFE0E5EF),
-                                      width: 0.9,
-                                    ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.auto_awesome_rounded,
-                                  size: 13.5,
-                                  color: _dedupeLatestPerMachine
-                                      ? Colors.white
-                                      : AppTheme.speedGradient.colors.first,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Mới nhất/máy',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: _dedupeLatestPerMachine
-                                        ? Colors.white
-                                        : (isDark
-                                              ? const Color(0xFFE2E8F0)
-                                              : const Color(0xFF2C3340)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                         ),
                         if (_hasActiveFilters)
                           GestureDetector(
@@ -1418,7 +1325,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                                 vertical: 6.5,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFD65A5A).withAlpha(24),
+                                color: const Color(0xFFD6402F).withAlpha(24),
                                 borderRadius: BorderRadius.circular(18),
                               ),
                               child: const Row(
@@ -1427,15 +1334,15 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                                   Icon(
                                     Icons.filter_alt_off_rounded,
                                     size: 13.5,
-                                    color: Color(0xFFD65A5A),
+                                    color: Color(0xFFD6402F),
                                   ),
                                   SizedBox(width: 4),
                                   Text(
                                     'Xóa lọc',
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFFD65A5A),
+                                      color: Color(0xFFD6402F),
                                     ),
                                   ),
                                 ],
@@ -1448,7 +1355,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                 ),
                 Padding(
                   key: const ValueKey('speed_count_bar'),
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 5),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 5),
                   child: Row(
                     children: [
                       Expanded(
@@ -1466,9 +1373,9 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                             Text(
                               '• ${_sortLabel(_sortMode)}',
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: AppTheme.speedGradient.colors.first,
+                                color: AppTheme.primaryOf(isDark),
                               ),
                             ),
                           ],
@@ -1482,25 +1389,9 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                             _isExcelTableView = !_isExcelTableView;
                           });
                         },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? AppTheme.spec.darkTintSurface.withValues(
-                                    alpha: 0.85,
-                                  )
-                                : Colors.white.withValues(alpha: 0.78),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isDark
-                                  ? const Color.fromRGBO(255, 255, 255, 0.14)
-                                  : const Color.fromRGBO(255, 255, 255, 0.92),
-                              width: 0.85,
-                            ),
-                          ),
+                        behavior: HitTestBehavior.opaque,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -1508,18 +1399,16 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                                 _isExcelTableView
                                     ? Icons.table_rows_rounded
                                     : Icons.view_agenda_outlined,
-                                size: 13.5,
-                                color: AppTheme.speedGradient.colors.first,
+                                size: 17,
+                                color: AppTheme.primaryOf(isDark),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: 5),
                               Text(
-                                _isExcelTableView ? 'Bảng Excel' : 'Thẻ',
+                                _isExcelTableView ? 'Bảng' : 'Thẻ',
                                 style: TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? const Color(0xFFDCE4F2)
-                                      : const Color(0xFF334155),
+                                  color: AppTheme.primaryOf(isDark),
                                 ),
                               ),
                             ],
@@ -1561,7 +1450,6 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                         )
                       : _isExcelTableView
                       ? _buildExcelTable(
-                          context: context,
                           filtered: filtered,
                           showSheetTag:
                               sheetNames.length > 1 && _selectedSheet == null,
@@ -1571,7 +1459,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                           interactive: true,
                           child: ListView.separated(
                             controller: _scrollController,
-                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 108),
+                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                             itemCount: filtered.length,
                             separatorBuilder: (_, __) =>
                                 const SizedBox(height: 8),
@@ -1601,66 +1489,43 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
   }
 
   Widget _buildExcelTable({
-    required BuildContext context,
     required List<SpeedEntry> filtered,
     required bool showSheetTag,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final spec = AppTheme.spec;
-    final borderColor = isDark
-        ? const Color.fromRGBO(255, 255, 255, 0.13)
-        : Theme.of(context).colorScheme.outlineVariant;
-    final frameBg = isDark
-        ? spec.darkTintSurface.withValues(alpha: 0.78)
-        : Colors.white.withValues(alpha: 0.78);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: frameBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          border: Border.all(color: borderColor, width: 1.0),
+    return Column(
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 20),
+          child: _SpeedTableHeader(),
         ),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          child: Column(
-            children: [
-              _ExcelTableHeaderRow(borderColor: borderColor, isDark: isDark),
-              Expanded(
-                child: Scrollbar(
-                  controller: _scrollController,
-                  interactive: true,
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    scrollCacheExtent: const ScrollCacheExtent.pixels(600),
-                    padding: const EdgeInsets.only(bottom: 104),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final entry = filtered[index];
-                      return RepaintBoundary(
-                        child: _ExcelTableDataRow(
-                          entry: entry,
-                          isEven: index.isEven,
-                          isDark: isDark,
-                          borderColor: borderColor,
-                          showSheetTag: showSheetTag,
-                          onTap: () => _openDetailSheet(entry),
-                          onLongPress: () {
-                            if (entry.productCode.isNotEmpty) {
-                              _copyText(entry.productCode, 'mã hàng');
-                            }
-                          },
-                        ),
-                      );
+        Expanded(
+          child: Scrollbar(
+            controller: _scrollController,
+            interactive: true,
+            child: ListView.builder(
+              controller: _scrollController,
+              scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              itemCount: filtered.length,
+              itemBuilder: (context, index) {
+                final entry = filtered[index];
+                return RepaintBoundary(
+                  child: _SpeedTableRow(
+                    entry: entry,
+                    showSheetTag: showSheetTag,
+                    onTap: () => _openDetailSheet(entry),
+                    onLongPress: () {
+                      if (entry.productCode.isNotEmpty) {
+                        _copyText(entry.productCode, 'mã hàng');
+                      }
                     },
                   ),
-                ),
-              ),
-            ],
+                );
+              },
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -1685,23 +1550,16 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 108),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         child: Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1A202E) : Colors.white,
+            color: isDark ? const Color(0xFF171A2C) : Colors.white,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: isDark ? const Color(0xFF2B3447) : const Color(0xFFE5E9F2),
+              color: isDark ? const Color(0xFF2C3049) : const Color(0xFFDFE0E8),
               width: 0.9,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withAlpha(isDark ? 40 : 12),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

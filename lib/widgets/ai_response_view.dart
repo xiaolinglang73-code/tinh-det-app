@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/ai_chat_message.dart';
 import '../theme/app_theme.dart';
 import '../utils/vietnamese_search.dart';
 
@@ -24,14 +25,55 @@ class AiResponseView extends StatelessWidget {
       height: 1.48,
       color: isError
           ? (isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C))
-          : (isDark ? const Color(0xFFE5EAF4) : const Color(0xFF1E2430)),
+          : (isDark ? const Color(0xFFF3F4FB) : const Color(0xFF0E1230)),
     );
 
     if (isError) {
       return SelectableText(text, style: baseStyle);
     }
 
-    final lines = text.split(RegExp(r'\r?\n'));
+    // Dòng so sánh từng dải cọc được vẽ thành hàng riêng, phần còn lại là chữ.
+    final children = <Widget>[];
+    final pending = <String>[];
+    void flush() {
+      while (pending.isNotEmpty && pending.first.trim().isEmpty) {
+        pending.removeAt(0);
+      }
+      while (pending.isNotEmpty && pending.last.trim().isEmpty) {
+        pending.removeLast();
+      }
+      if (pending.isEmpty) return;
+      children.add(_buildText(List.of(pending), baseStyle, isDark));
+      pending.clear();
+    }
+
+    for (final line in text.split(RegExp(r'\r?\n'))) {
+      final row = SpindleRangeCheck.tryParse(line);
+      if (row == null) {
+        pending.add(line);
+      } else {
+        flush();
+        children.add(_SpindleRangeTile(row));
+      }
+    }
+    flush();
+
+    if (children.length == 1) return children.first;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0 &&
+              (children[i] is! _SpindleRangeTile ||
+                  children[i - 1] is! _SpindleRangeTile))
+            const SizedBox(height: 8),
+          children[i],
+        ],
+      ],
+    );
+  }
+
+  Widget _buildText(List<String> lines, TextStyle baseStyle, bool isDark) {
     final spans = <InlineSpan>[];
 
     for (var i = 0; i < lines.length; i++) {
@@ -77,7 +119,7 @@ class AiResponseView extends StatelessWidget {
               fontWeight: FontWeight.w800,
               color: isDark
                   ? const Color(0xFF7CA7E8)
-                  : const Color(0xFF4A7FD4),
+                  : const Color(0xFF4C67F5),
             ),
           ),
         );
@@ -183,14 +225,16 @@ class AiResponseView extends StatelessWidget {
   }
 
   Color? _semanticHighlightColor(String raw, bool isDark) {
-    final norm = VietnameseSearch.normalize(raw);
+    final norm = AiSessionVerdict.withoutNegatedMismatch(
+      VietnameseSearch.normalize(raw),
+    );
     if (norm.contains('sai lech') ||
         norm.contains('khong khop') ||
         norm == 'lech' ||
         norm.contains('-> lech') ||
         norm.contains('xac dinh') ||
         norm.contains('nham may')) {
-      return isDark ? const Color(0xFFF87171) : const Color(0xFFCC4B37);
+      return isDark ? const Color(0xFFF87171) : const Color(0xFFD6402F);
     }
     if (norm.contains('chua du ro') || norm.contains('thieu du lieu')) {
       return isDark ? const Color(0xFFFBBF24) : const Color(0xFFB4781E);
@@ -200,8 +244,132 @@ class AiResponseView extends StatelessWidget {
         norm.contains('hop le') ||
         norm.contains('san xuat') ||
         norm.contains('mui ten xanh')) {
-      return isDark ? const Color(0xFF34D399) : const Color(0xFF238568);
+      return isDark ? const Color(0xFF34D399) : const Color(0xFF12866A);
     }
     return null;
+  }
+}
+
+/// Một dòng AI so sánh dải cọc, dạng
+/// `1-24: Đơn = A | Màn hình = B -> Khớp`.
+class SpindleRangeCheck {
+  final String range;
+  final String order;
+  final String machine;
+  final String verdict;
+
+  /// `true` khớp, `false` lệch, `null` cần xem lại.
+  final bool? isMatch;
+
+  const SpindleRangeCheck({
+    required this.range,
+    required this.order,
+    required this.machine,
+    required this.verdict,
+    required this.isMatch,
+  });
+
+  static final RegExp _pattern = RegExp(
+    r'^\s*(?:[-•]\s*)?(?:dải(?:\s+cọc)?\s*)?(\d{1,4}\s*[-–—]\s*\d{1,4})\s*:\s*'
+    r'đơn[^=|]*=\s*(.+?)\s*\|\s*(?:màn hình|máy)[^=|]*=\s*(.+?)\s*(?:->|→)\s*(.+?)\s*$',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  static SpindleRangeCheck? tryParse(String line) {
+    final match = _pattern.firstMatch(line.replaceAll(RegExp(r'[*`]'), ''));
+    if (match == null) return null;
+    final verdict = match.group(4)!;
+    final norm = AiSessionVerdict.withoutNegatedMismatch(
+      VietnameseSearch.normalize(verdict),
+    );
+    final bool? isMatch;
+    if (RegExp(r'\b(?:lech|sai|nham|khong khop|chua khop|khong hop le)\b')
+        .hasMatch(norm)) {
+      isMatch = false;
+    } else if (RegExp(r'^\W*(?:khop|hop le)\b').hasMatch(norm)) {
+      isMatch = true;
+    } else {
+      isMatch = null;
+    }
+    return SpindleRangeCheck(
+      range: match.group(1)!.replaceAll(RegExp(r'\s'), ''),
+      order: match.group(2)!,
+      machine: match.group(3)!,
+      verdict: verdict,
+      isMatch: isMatch,
+    );
+  }
+}
+
+class _SpindleRangeTile extends StatelessWidget {
+  final SpindleRangeCheck row;
+
+  const _SpindleRangeTile(this.row);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final (tone, icon) = switch (row.isMatch) {
+      true => (AppTone.ok(isDark), Icons.check_rounded),
+      false => (AppTone.bad(isDark), Icons.close_rounded),
+      null => (AppTone.warn(isDark), Icons.priority_high_rounded),
+    };
+    final muted = theme.textTheme.bodySmall;
+    final value = theme.textTheme.bodyMedium;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: AppTheme.lineOf(isDark))),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 66,
+            child: Text(
+              row.range,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: SelectableText.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: 'Đơn ', style: muted),
+                  TextSpan(text: row.order, style: value),
+                  TextSpan(text: '\nMáy ', style: muted),
+                  TextSpan(
+                    text: row.machine,
+                    style: row.isMatch == false
+                        ? value?.copyWith(
+                            color: tone.fg,
+                            fontWeight: FontWeight.w700,
+                          )
+                        : value,
+                  ),
+                  TextSpan(
+                    text: '\n${row.verdict}',
+                    style: muted?.copyWith(color: tone.fg),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
+            child: Icon(icon, size: 18, color: tone.fg),
+          ),
+        ],
+      ),
+    );
   }
 }

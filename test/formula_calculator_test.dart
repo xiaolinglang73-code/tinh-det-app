@@ -271,8 +271,7 @@ void main() {
       );
 
       expect(result, isNotNull);
-      expect(result!.yarnFactor, 14.9);
-      expect(result.standardDryWeight, 1.373);
+      expect(result!.standardDryWeight, 1.373);
       expect(result.actualDryWeight, closeTo(8.85 / 6 / 1.064, 0.0001));
       expect(result.formatSignedPercent(decimals: 2), '+0.97');
       expect(result.formatSignedPercent(decimals: 1), '+1.0');
@@ -324,6 +323,49 @@ void main() {
         FormulaCalculator.calculateWeightDeviation(
           rawYarnCount: '39.2',
           rawSixSpindlesWeight: '-1',
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('FormulaCalculator - TL chênh lệch từ TL khô tiêu chuẩn', () {
+    test('nhập thẳng 1.373 cho cùng kết quả với chỉ số 39.2', () {
+      final result = FormulaCalculator.calculateWeightDeviationFromStandard(
+        standardDryWeight: 1.373,
+        rawSpindlesWeight: '8,85',
+      );
+      expect(result!.formatSignedPercent(), '+0.97');
+    });
+
+    test('sợi lõi CS 12, 40D, BS 2.5 (TL khô 4.653) với 6 cọc = 30', () {
+      final core = FormulaCalculator.calculateCoreYarnFactor(
+        rawYarnCount: '12',
+        rawCoreDenier: '40',
+        rawCoreDraftRatio: '2.5',
+      )!;
+      final result = FormulaCalculator.calculateWeightDeviationFromStandard(
+        standardDryWeight: core.standardDryWeight,
+        rawSpindlesWeight: '30',
+      )!;
+      // 30 / 6 / 1.064 = 4.69925 -> (4.69925 - 4.653) / 4.653 = +0.99%
+      expect(result.standardDryWeight, 4.653);
+      expect(result.formatSignedPercent(), '+0.99');
+    });
+
+    test('trả về null khi TL khô chuẩn bằng 0 hoặc quá 8 cọc', () {
+      expect(
+        FormulaCalculator.calculateWeightDeviationFromStandard(
+          standardDryWeight: 0,
+          rawSpindlesWeight: '8.85',
+        ),
+        isNull,
+      );
+      expect(
+        FormulaCalculator.calculateWeightDeviationFromStandard(
+          standardDryWeight: 1.373,
+          rawSpindlesWeight: '8.85',
+          spindleCount: 9,
         ),
         isNull,
       );

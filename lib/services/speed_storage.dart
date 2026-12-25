@@ -6,11 +6,12 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/speed_entry.dart';
+import 'safe_json_file.dart';
 
 SpeedDataset _decodeDatasetIsolate(String raw) {
   final decoded = jsonDecode(raw);
   if (decoded is! Map<String, dynamic>) {
-    return const SpeedDataset();
+    throw const FormatException('Dữ liệu bảng tốc độ không hợp lệ.');
   }
   return SpeedDataset.fromJson(decoded);
 }
@@ -79,21 +80,14 @@ class SpeedStorage {
   }
 
   Future<SpeedDataset> _loadFromDisk() async {
-    final file = await _getDataFile();
-    if (!await file.exists()) {
-      return const SpeedDataset();
-    }
-
-    try {
-      final raw = await file.readAsString();
-      if (raw.trim().isEmpty) return const SpeedDataset();
-      if (raw.length > 64 * 1024) {
-        return await compute(_decodeDatasetIsolate, raw);
-      }
-      return _decodeDatasetIsolate(raw);
-    } catch (_) {
-      return const SpeedDataset();
-    }
+    // Lỗi đọc tạm thời được ném ra ngoài thay vì coi là bảng trống.
+    return await SafeJsonFile.read<SpeedDataset>(
+          await _getDataFile(),
+          (raw) => raw.length > 64 * 1024
+              ? compute(_decodeDatasetIsolate, raw)
+              : _decodeDatasetIsolate(raw),
+        ) ??
+        const SpeedDataset();
   }
 
   Future<void> saveDataset(SpeedDataset dataset) async {
@@ -105,20 +99,7 @@ class SpeedStorage {
     final encoded = dataset.entries.length > 250
         ? await compute(_encodeDatasetIsolate, dataset)
         : jsonEncode(dataset.toJson());
-    // Ghi ra file tạm rồi đổi tên nguyên tử để dữ liệu lớn không bị hỏng nếu thoát app giữa chừng
-    final tmpFile = File('${file.path}.tmp');
-    try {
-      await tmpFile.writeAsString(encoded, flush: true);
-      if (Platform.isWindows && await file.exists()) {
-        await file.delete();
-      }
-      await tmpFile.rename(file.path);
-    } catch (_) {
-      await file.writeAsString(encoded, flush: true);
-      if (await tmpFile.exists()) {
-        await tmpFile.delete();
-      }
-    }
+    await SafeJsonFile.write(file, encoded);
     _cachedDiskDataset = dataset;
   }
 

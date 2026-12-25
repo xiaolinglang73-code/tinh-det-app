@@ -1,50 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
-/// 4 bộ tông màu iOS 26 Liquid Glass lấy trực tiếp từ hệ màu Apple HIG chuẩn.
+/// 4 bộ màu của app: mỗi bộ có một màu chủ đạo phẳng, dùng chung chỉ vàng làm điểm nhấn.
 enum AppColorPalette {
   arcticMint,
   emeraldFrost,
   auroraLavender,
   sunsetCopper;
 
-  String get displayName {
-    switch (this) {
-      case AppColorPalette.arcticMint:
-        return 'Bạc Hà & Lục Lam';
-      case AppColorPalette.emeraldFrost:
-        return 'Ngọc Lục Bảo';
-      case AppColorPalette.auroraLavender:
-        return 'Tím Pha Lê';
-      case AppColorPalette.sunsetCopper:
-        return 'Hổ Phách & San Hô';
-    }
-  }
-
-  String get subtitle {
-    switch (this) {
-      case AppColorPalette.arcticMint:
-        return 'iOS System Blue & Aqua • Chuẩn Liquid Glass';
-      case AppColorPalette.emeraldFrost:
-        return 'iOS Mint & Emerald • Sáng trong, dịu mắt';
-      case AppColorPalette.auroraLavender:
-        return 'iOS Indigo & Pink • Spatial Glass sang trọng';
-      case AppColorPalette.sunsetCopper:
-        return 'iOS Orange & Coral • Nổi bật, giàu năng lượng';
-    }
-  }
-
-  IconData get icon {
-    switch (this) {
-      case AppColorPalette.arcticMint:
-        return Icons.water_drop_rounded;
-      case AppColorPalette.emeraldFrost:
-        return Icons.eco_rounded;
-      case AppColorPalette.auroraLavender:
-        return Icons.blur_on_rounded;
-      case AppColorPalette.sunsetCopper:
-        return Icons.wb_sunny_rounded;
-    }
-  }
+  String get displayName => switch (this) {
+        AppColorPalette.arcticMint => 'Xanh Coban',
+        AppColorPalette.emeraldFrost => 'Ngọc Lục Bảo',
+        AppColorPalette.auroraLavender => 'Tím Pha Lê',
+        AppColorPalette.sunsetCopper => 'Cam Đất',
+      };
 
   static AppColorPalette fromRaw(String? raw) {
     for (final p in AppColorPalette.values) {
@@ -54,528 +22,146 @@ enum AppColorPalette {
   }
 }
 
-/// Bộ token màu chuẩn Apple iOS (System Blue, Cyan, Mint, Indigo, Pink, Orange, Green).
+/// Bộ màu phẳng của một tông: [primary] cho mảng màu lớn, [primaryDark] cho chữ
+/// trên nền tối, [accent] đọc được trên cả nền sáng lẫn nền tối.
 class AppPaletteSpec {
   final Color primary;
   final Color primaryDark;
-  final Color secondary;
-  final Color secondaryDark;
-  final Color accentTeal;
-  final Color indigoDeep;
-  final Color violetAccent;
-  final Color pinkAccent;
-  final Color amberAccent;
-  final Color orangeAccent;
-  final Color emeraldAccent;
-
-  final Color lightScaffoldBg;
-  final Color darkScaffoldBg;
-  final Color lightTintSurface;
-  final Color darkTintSurface;
-
-  final List<Color> lightOrbs;
-  final List<Color> darkOrbs;
-
-  final LinearGradient brandGradient;
-  final LinearGradient heroGradient;
-  final LinearGradient formulaGradient;
-  final LinearGradient moistureGradient;
-  final LinearGradient dryWeightGradient;
-  final LinearGradient deviationGradient;
-  final LinearGradient cvbGradient;
-  final LinearGradient pulleyGradient;
-  final LinearGradient reworkGradient;
-  final LinearGradient techGradient;
-  final LinearGradient noteGradient;
-  final LinearGradient speedGradient;
-  final LinearGradient aiGradient;
+  final Color accent;
+  final Color lightSelected;
+  final Color darkSelected;
 
   const AppPaletteSpec({
     required this.primary,
     required this.primaryDark,
-    required this.secondary,
-    required this.secondaryDark,
-    required this.accentTeal,
-    required this.indigoDeep,
-    required this.violetAccent,
-    required this.pinkAccent,
-    required this.amberAccent,
-    required this.orangeAccent,
-    required this.emeraldAccent,
-    required this.lightScaffoldBg,
-    required this.darkScaffoldBg,
-    required this.lightTintSurface,
-    required this.darkTintSurface,
-    required this.lightOrbs,
-    required this.darkOrbs,
-    required this.brandGradient,
-    required this.heroGradient,
-    required this.formulaGradient,
-    required this.moistureGradient,
-    required this.dryWeightGradient,
-    required this.deviationGradient,
-    required this.cvbGradient,
-    required this.pulleyGradient,
-    required this.reworkGradient,
-    required this.techGradient,
-    required this.noteGradient,
-    required this.speedGradient,
-    required this.aiGradient,
+    required this.accent,
+    required this.lightSelected,
+    required this.darkSelected,
   });
+
+  Color get lightScaffoldBg => AppTheme.paper;
+  Color get darkScaffoldBg => AppTheme.night;
+  Color get lightTintSurface => AppTheme.fillLight;
+  Color get darkTintSurface => AppTheme.fillDark;
+
+  /// Các widget chung nhận `LinearGradient`; giao diện hiện dùng màu phẳng.
+  LinearGradient get fill => LinearGradient(colors: [primary, primary]);
 }
 
-/// Hệ thống thiết kế Liquid Glass chuyên nghiệp theo ngôn ngữ Apple iOS 26.
+/// Màu báo kết quả: khớp / lệch / chưa rõ, kèm nền nhạt đi cùng.
+class AppTone {
+  final Color fg;
+  final Color bg;
+  const AppTone(this.fg, this.bg);
+
+  static AppTone ok(bool isDark) => isDark
+      ? const AppTone(Color(0xFF5BD9B0), Color(0xFF12362D))
+      : const AppTone(Color(0xFF08694D), Color(0xFFDDF3EA));
+  static AppTone bad(bool isDark) => isDark
+      ? const AppTone(Color(0xFFFF9480), Color(0xFF44201C))
+      : const AppTone(Color(0xFFB3261A), Color(0xFFFDE5E1));
+  static AppTone warn(bool isDark) => isDark
+      ? const AppTone(Color(0xFFFFCB66), Color(0xFF3B2D10))
+      : const AppTone(Color(0xFF7A4E00), Color(0xFFFFF0C9));
+}
+
+/// Hệ thống thiết kế phẳng của YIDOAN.
 class AppTheme {
   static AppColorPalette currentPalette = AppColorPalette.arcticMint;
 
-  // Màu chữ chuẩn Apple HIG (Label / Secondary Label)
-  static const Color iosLabelLight = Color(0xFF000000);
-  static const Color iosSecondaryLabelLight = Color(0xFF636366);
-  static const Color iosLabelDark = Color(0xFFFFFFFF);
-  static const Color iosSecondaryLabelDark = Color(0xFFAEAEB2);
+  static const Color paper = Color(0xFFFFFFFF);
+  static const Color night = Color(0xFF0B0D1A);
+  static const Color fillLight = Color(0xFFF2F2F5);
+  static const Color fillDark = Color(0xFF171A2C);
+  static const Color lineLight = Color(0xFFDFE0E8);
+  static const Color lineDark = Color(0xFF2C3049);
 
-  // Bảng màu mặc định: iOS 26 System Blue (#007AFF), System Cyan (#32ADE6) & Mint (#00C7BE)
-  static const AppPaletteSpec _arcticMint = AppPaletteSpec(
-    primary: Color(0xFF007AFF), // iOS System Blue
-    primaryDark: Color(0xFF0A84FF), // iOS Dark Blue
-    secondary: Color(0xFF32ADE6), // iOS System Cyan
-    secondaryDark: Color(0xFF64D2FF), // iOS Dark Cyan
-    accentTeal: Color(0xFF00C7BE), // iOS System Mint
-    indigoDeep: Color(0xFF5856D6), // iOS System Indigo
-    violetAccent: Color(0xFF5856D6), // iOS System Indigo
-    pinkAccent: Color(0xFFFF2D55), // iOS System Pink
-    amberAccent: Color(0xFFFFCC00), // iOS System Yellow
-    orangeAccent: Color(0xFFFF9500), // iOS System Orange
-    emeraldAccent: Color(0xFF34C759), // iOS System Green
-    lightScaffoldBg: Color(0xFFF2F6FC),
-    darkScaffoldBg: Color(0xFF030508),
-    lightTintSurface: Color(0xFFE5F1FF),
-    darkTintSurface: Color(0xFF141820),
-    lightOrbs: [
-      Color(0xFF007AFF), // iOS Blue glow
-      Color(0xFF32ADE6), // iOS Cyan glow
-      Color(0xFF5856D6), // iOS Indigo depth
-    ],
-    darkOrbs: [
-      Color(0xFF0A84FF),
-      Color(0xFF00C7BE),
-      Color(0xFF5E5CE6),
-    ],
-    brandGradient: LinearGradient(
-      colors: [Color(0xFF007AFF), Color(0xFF32ADE6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    heroGradient: LinearGradient(
-      colors: [Color(0xFF0062E6), Color(0xFF0099F7), Color(0xFF32ADE6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    formulaGradient: LinearGradient(
-      colors: [Color(0xFF007AFF), Color(0xFF32ADE6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    moistureGradient: LinearGradient(
-      colors: [Color(0xFF00C7BE), Color(0xFF30D158)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    dryWeightGradient: LinearGradient(
-      colors: [Color(0xFF5856D6), Color(0xFF007AFF)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    deviationGradient: LinearGradient(
-      colors: [Color(0xFFFF2D55), Color(0xFFFF6482)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    cvbGradient: LinearGradient(
-      colors: [Color(0xFFAF52DE), Color(0xFF5856D6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    pulleyGradient: LinearGradient(
-      colors: [Color(0xFF30B0C7), Color(0xFF007AFF)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    reworkGradient: LinearGradient(
-      colors: [Color(0xFFFF9500), Color(0xFFFF5E3A)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    techGradient: LinearGradient(
-      colors: [Color(0xFF5856D6), Color(0xFF0A84FF)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    noteGradient: LinearGradient(
-      colors: [Color(0xFFFF9500), Color(0xFFFFB340)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    speedGradient: LinearGradient(
-      colors: [Color(0xFF00C7BE), Color(0xFF007AFF)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    aiGradient: LinearGradient(
-      colors: [Color(0xFF007AFF), Color(0xFF5856D6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
+  /// Vàng chỉ sợi: luôn đi với chữ/icon màu [ink].
+  static const Color thread = Color(0xFFFFD60A);
+  static const Color ink = Color(0xFF0E1230);
+
+  static const Color iosLabelLight = ink;
+  static const Color iosSecondaryLabelLight = Color(0xFF565B74);
+  static const Color iosLabelDark = Color(0xFFF3F4FB);
+  static const Color iosSecondaryLabelDark = Color(0xFFA9AEC8);
+
+  static Color fillOf(bool isDark) => isDark ? fillDark : fillLight;
+  static Color lineOf(bool isDark) => isDark ? lineDark : lineLight;
+  static Color inkOf(bool isDark) => isDark ? iosLabelDark : iosLabelLight;
+  static Color mutedOf(bool isDark) =>
+      isDark ? iosSecondaryLabelDark : iosSecondaryLabelLight;
+  static Color primaryOf(bool isDark) =>
+      isDark ? spec.primaryDark : spec.primary;
+
+  static const AppPaletteSpec _cobalt = AppPaletteSpec(
+    primary: Color(0xFF1F3FE0),
+    primaryDark: Color(0xFF9DAEFF),
+    accent: Color(0xFF4C67F5),
+    lightSelected: Color(0xFFE6EAFF),
+    darkSelected: Color(0xFF222A55),
   );
-
-  // iOS Mint & Green (#34C759 + #00C7BE)
-  static const AppPaletteSpec _emeraldFrost = AppPaletteSpec(
-    primary: Color(0xFF00A878),
-    primaryDark: Color(0xFF30D158),
-    secondary: Color(0xFF00C7BE),
-    secondaryDark: Color(0xFF63E6E2),
-    accentTeal: Color(0xFF34C759),
-    indigoDeep: Color(0xFF007AFF),
-    violetAccent: Color(0xFF00C7BE),
-    pinkAccent: Color(0xFFFF2D55),
-    amberAccent: Color(0xFFFFCC00),
-    orangeAccent: Color(0xFFFF9500),
-    emeraldAccent: Color(0xFF34C759),
-    lightScaffoldBg: Color(0xFFF1F8F5),
-    darkScaffoldBg: Color(0xFF040806),
-    lightTintSurface: Color(0xFFE2F5EE),
-    darkTintSurface: Color(0xFF111C17),
-    lightOrbs: [
-      Color(0xFF34C759),
-      Color(0xFF00C7BE),
-      Color(0xFF32ADE6),
-    ],
-    darkOrbs: [
-      Color(0xFF30D158),
-      Color(0xFF00C7BE),
-      Color(0xFF0A84FF),
-    ],
-    brandGradient: LinearGradient(
-      colors: [Color(0xFF00A878), Color(0xFF00C7BE)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    heroGradient: LinearGradient(
-      colors: [Color(0xFF00916E), Color(0xFF00C7BE)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    formulaGradient: LinearGradient(
-      colors: [Color(0xFF00A878), Color(0xFF34C759)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    moistureGradient: LinearGradient(
-      colors: [Color(0xFF00C7BE), Color(0xFF32ADE6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    dryWeightGradient: LinearGradient(
-      colors: [Color(0xFF007AFF), Color(0xFF00C7BE)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    deviationGradient: LinearGradient(
-      colors: [Color(0xFFFF2D55), Color(0xFFFF6482)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    cvbGradient: LinearGradient(
-      colors: [Color(0xFF5856D6), Color(0xFF32ADE6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    pulleyGradient: LinearGradient(
-      colors: [Color(0xFF30B0C7), Color(0xFF34C759)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    reworkGradient: LinearGradient(
-      colors: [Color(0xFFFF9500), Color(0xFFFF6B00)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    techGradient: LinearGradient(
-      colors: [Color(0xFF00C7BE), Color(0xFF007AFF)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    noteGradient: LinearGradient(
-      colors: [Color(0xFFFF9500), Color(0xFFFFB340)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    speedGradient: LinearGradient(
-      colors: [Color(0xFF34C759), Color(0xFF00C7BE)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    aiGradient: LinearGradient(
-      colors: [Color(0xFF00C7BE), Color(0xFF007AFF)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
+  static const AppPaletteSpec _emerald = AppPaletteSpec(
+    primary: Color(0xFF0A6B50),
+    primaryDark: Color(0xFF6FDDB8),
+    accent: Color(0xFF1B8866),
+    lightSelected: Color(0xFFDDF3EA),
+    darkSelected: Color(0xFF12362D),
   );
-
-  // iOS Indigo, Spatial Purple & Pink (#5856D6 + #AF52DE + #FF2D55)
-  static const AppPaletteSpec _auroraLavender = AppPaletteSpec(
-    primary: Color(0xFF5856D6), // iOS System Indigo
-    primaryDark: Color(0xFF7D7AFF),
-    secondary: Color(0xFFAF52DE), // iOS System Purple
-    secondaryDark: Color(0xFFDA8FFF),
-    accentTeal: Color(0xFF007AFF),
-    indigoDeep: Color(0xFF5856D6),
-    violetAccent: Color(0xFFAF52DE),
-    pinkAccent: Color(0xFFFF2D55),
-    amberAccent: Color(0xFFFFCC00),
-    orangeAccent: Color(0xFFFF9500),
-    emeraldAccent: Color(0xFF34C759),
-    lightScaffoldBg: Color(0xFFF5F3FC),
-    darkScaffoldBg: Color(0xFF06050B),
-    lightTintSurface: Color(0xFFECE9FB),
-    darkTintSurface: Color(0xFF171422),
-    lightOrbs: [
-      Color(0xFF5856D6),
-      Color(0xFFAF52DE),
-      Color(0xFFFF2D55),
-    ],
-    darkOrbs: [
-      Color(0xFF5E5CE6),
-      Color(0xFFBF5AF2),
-      Color(0xFFFF375F),
-    ],
-    brandGradient: LinearGradient(
-      colors: [Color(0xFF5856D6), Color(0xFFAF52DE)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    heroGradient: LinearGradient(
-      colors: [Color(0xFF5856D6), Color(0xFFAF52DE), Color(0xFFFF2D55)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    formulaGradient: LinearGradient(
-      colors: [Color(0xFF5856D6), Color(0xFFAF52DE)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    moistureGradient: LinearGradient(
-      colors: [Color(0xFF00C7BE), Color(0xFF32ADE6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    dryWeightGradient: LinearGradient(
-      colors: [Color(0xFF007AFF), Color(0xFF5856D6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    deviationGradient: LinearGradient(
-      colors: [Color(0xFFFF2D55), Color(0xFFFF6482)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    cvbGradient: LinearGradient(
-      colors: [Color(0xFFAF52DE), Color(0xFFFF2D55)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    pulleyGradient: LinearGradient(
-      colors: [Color(0xFF5856D6), Color(0xFF007AFF)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    reworkGradient: LinearGradient(
-      colors: [Color(0xFFFF9500), Color(0xFFFF2D55)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    techGradient: LinearGradient(
-      colors: [Color(0xFFAF52DE), Color(0xFF5856D6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    noteGradient: LinearGradient(
-      colors: [Color(0xFFFF9500), Color(0xFFFF2D55)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    speedGradient: LinearGradient(
-      colors: [Color(0xFF007AFF), Color(0xFF32ADE6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    aiGradient: LinearGradient(
-      colors: [Color(0xFF5856D6), Color(0xFFFF2D55)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
+  static const AppPaletteSpec _violet = AppPaletteSpec(
+    primary: Color(0xFF5B3FD0),
+    primaryDark: Color(0xFFBBA9FF),
+    accent: Color(0xFF7C63E6),
+    lightSelected: Color(0xFFECE7FF),
+    darkSelected: Color(0xFF2E2656),
   );
-
-  // iOS System Orange & Coral Pink (#FF9500 + #FF2D55)
-  static const AppPaletteSpec _sunsetCopper = AppPaletteSpec(
-    primary: Color(0xFFFF6B00), // iOS Vibrant Orange
-    primaryDark: Color(0xFFFF9F0A),
-    secondary: Color(0xFFFF2D55), // iOS System Pink
-    secondaryDark: Color(0xFFFF375F),
-    accentTeal: Color(0xFF007AFF),
-    indigoDeep: Color(0xFF5856D6),
-    violetAccent: Color(0xFFFF2D55),
-    pinkAccent: Color(0xFFFF2D55),
-    amberAccent: Color(0xFFFFCC00),
-    orangeAccent: Color(0xFFFF9500),
-    emeraldAccent: Color(0xFF34C759),
-    lightScaffoldBg: Color(0xFFFCF4F0),
-    darkScaffoldBg: Color(0xFF090504),
-    lightTintSurface: Color(0xFFFBE9E0),
-    darkTintSurface: Color(0xFF201511),
-    lightOrbs: [
-      Color(0xFFFF9500),
-      Color(0xFFFF2D55),
-      Color(0xFFFFCC00),
-    ],
-    darkOrbs: [
-      Color(0xFFFF9F0A),
-      Color(0xFFFF375F),
-      Color(0xFFFF6B00),
-    ],
-    brandGradient: LinearGradient(
-      colors: [Color(0xFFFF9500), Color(0xFFFF2D55)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    heroGradient: LinearGradient(
-      colors: [Color(0xFFFF9500), Color(0xFFFF2D55)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    formulaGradient: LinearGradient(
-      colors: [Color(0xFFFF6B00), Color(0xFFFF9500)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    moistureGradient: LinearGradient(
-      colors: [Color(0xFF34C759), Color(0xFF00C7BE)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    dryWeightGradient: LinearGradient(
-      colors: [Color(0xFF007AFF), Color(0xFF32ADE6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    deviationGradient: LinearGradient(
-      colors: [Color(0xFFFF2D55), Color(0xFFFF375F)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    cvbGradient: LinearGradient(
-      colors: [Color(0xFFAF52DE), Color(0xFFFF2D55)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    pulleyGradient: LinearGradient(
-      colors: [Color(0xFFFF9500), Color(0xFFFFCC00)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    reworkGradient: LinearGradient(
-      colors: [Color(0xFFFF6B00), Color(0xFFFF2D55)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    techGradient: LinearGradient(
-      colors: [Color(0xFFFF2D55), Color(0xFFAF52DE)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    noteGradient: LinearGradient(
-      colors: [Color(0xFFFF9500), Color(0xFFFFB340)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    speedGradient: LinearGradient(
-      colors: [Color(0xFF00C7BE), Color(0xFF34C759)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    aiGradient: LinearGradient(
-      colors: [Color(0xFFFF6B00), Color(0xFFFF2D55)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
+  static const AppPaletteSpec _copper = AppPaletteSpec(
+    primary: Color(0xFFB5430F),
+    primaryDark: Color(0xFFFFB08A),
+    accent: Color(0xFFCB5520),
+    lightSelected: Color(0xFFFDE8DD),
+    darkSelected: Color(0xFF46240F),
   );
 
   static AppPaletteSpec specFor(AppColorPalette palette) {
     switch (palette) {
       case AppColorPalette.arcticMint:
-        return _arcticMint;
+        return _cobalt;
       case AppColorPalette.emeraldFrost:
-        return _emeraldFrost;
+        return _emerald;
       case AppColorPalette.auroraLavender:
-        return _auroraLavender;
+        return _violet;
       case AppColorPalette.sunsetCopper:
-        return _sunsetCopper;
+        return _copper;
     }
   }
 
   static AppPaletteSpec get spec => specFor(currentPalette);
 
-  static Color get primaryBlue => spec.primary;
-  static Color get accentTeal => spec.accentTeal;
-  static Color get indigoDeep => spec.indigoDeep;
-  static Color get violetAccent => spec.violetAccent;
-  static Color get pinkAccent => spec.pinkAccent;
-  static Color get amberAccent => spec.amberAccent;
-  static Color get orangeAccent => spec.orangeAccent;
-  static Color get emeraldAccent => spec.emeraldAccent;
+  static Color get primaryBlue => spec.accent;
+  static Color get indigoDeep => spec.accent;
+  static Color get violetAccent => spec.accent;
+  static Color get pinkAccent => spec.accent;
+  static Color get orangeAccent => spec.accent;
+  static Color get amberAccent => thread;
 
-  static LinearGradient get brandGradient => spec.brandGradient;
-  static LinearGradient get heroGradient => spec.heroGradient;
-  static LinearGradient get formulaGradient => spec.formulaGradient;
-  static LinearGradient get moistureGradient => spec.moistureGradient;
-  static LinearGradient get dryWeightGradient => spec.dryWeightGradient;
-  static LinearGradient get deviationGradient => spec.deviationGradient;
-  static LinearGradient get cvbGradient => spec.cvbGradient;
-  static LinearGradient get pulleyGradient => spec.pulleyGradient;
-  static LinearGradient get reworkGradient => spec.reworkGradient;
-  static LinearGradient get techGradient => spec.techGradient;
-  static LinearGradient get noteGradient => spec.noteGradient;
-  static LinearGradient get speedGradient => spec.speedGradient;
-  static LinearGradient get aiGradient => spec.aiGradient;
+  static LinearGradient get brandGradient => spec.fill;
+  static LinearGradient get formulaGradient => spec.fill;
+  static LinearGradient get moistureGradient => spec.fill;
+  static LinearGradient get dryWeightGradient => spec.fill;
+  static LinearGradient get deviationGradient => spec.fill;
+  static LinearGradient get cvbGradient => spec.fill;
+  static LinearGradient get pulleyGradient => spec.fill;
+  static LinearGradient get reworkGradient => spec.fill;
+  static LinearGradient get techGradient => spec.fill;
+  static LinearGradient get noteGradient => spec.fill;
+  static LinearGradient get speedGradient => spec.fill;
+  static LinearGradient get aiGradient => spec.fill;
 
   static LinearGradient formulaGradientById(
     String id, {
     AppColorPalette? palette,
-  }) {
-    final p = palette != null ? specFor(palette) : spec;
-    switch (id) {
-      case 'yarn_factor':
-        return p.formulaGradient;
-      case 'core_yarn_factor':
-        return p.dryWeightGradient;
-      case 'drying_moisture':
-        return p.moistureGradient;
-      case 'standard_dry_weight':
-        return p.pulleyGradient;
-      case 'weight_deviation':
-        return p.deviationGradient;
-      case 'cvb_10_samples':
-        return p.cvbGradient;
-      case 'flat_pulley':
-        return p.techGradient;
-      case 'rework_cotton_table':
-        return p.reworkGradient;
-      case 'standard_yarn_table':
-        return p.speedGradient;
-      default:
-        return p.formulaGradient;
-    }
-  }
+  }) =>
+      (palette != null ? specFor(palette) : spec).fill;
 
   static const List<String> _iosFontFallbacks = [
     '.AppleSystemUIFont',
@@ -651,7 +237,7 @@ class AppTheme {
         fontFamilyFallback: _iosFontFallbacks,
       ),
       bodySmall: TextStyle(
-        fontSize: 12.5,
+        fontSize: 13,
         fontWeight: FontWeight.w400,
         letterSpacing: 0.0,
         height: 1.35,
@@ -666,14 +252,14 @@ class AppTheme {
         fontFamilyFallback: _iosFontFallbacks,
       ),
       labelMedium: TextStyle(
-        fontSize: 12.5,
+        fontSize: 13,
         fontWeight: FontWeight.w500,
         letterSpacing: 0.0,
         color: secondary,
         fontFamilyFallback: _iosFontFallbacks,
       ),
       labelSmall: TextStyle(
-        fontSize: 11,
+        fontSize: 12.5,
         fontWeight: FontWeight.w500,
         letterSpacing: 0.1,
         color: secondary,
@@ -683,38 +269,28 @@ class AppTheme {
   }
 
   static InputDecorationTheme _inputTheme(bool isDark, AppPaletteSpec p) {
-    final fill = isDark
-        ? const Color.fromRGBO(255, 255, 255, 0.07)
-        : const Color.fromRGBO(255, 255, 255, 0.72);
-    final subtleBorder = isDark
-        ? const Color.fromRGBO(255, 255, 255, 0.14)
-        : const Color.fromRGBO(255, 255, 255, 0.90);
-    final focusColor = isDark ? p.primaryDark : p.primary;
+    OutlineInputBorder border([BorderSide side = BorderSide.none]) =>
+        FilledFieldBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: side,
+        );
+    final error = AppTone.bad(isDark).fg;
 
     return InputDecorationTheme(
       filled: true,
-      fillColor: fill,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: BorderSide(color: subtleBorder, width: 0.9),
+      fillColor: fillOf(isDark),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      labelStyle: TextStyle(color: mutedOf(isDark)),
+      hintStyle: TextStyle(color: mutedOf(isDark)),
+      prefixIconColor: mutedOf(isDark),
+      suffixIconColor: mutedOf(isDark),
+      border: border(),
+      enabledBorder: border(),
+      focusedBorder: border(
+        BorderSide(color: isDark ? p.primaryDark : p.primary, width: 2),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: BorderSide(color: subtleBorder, width: 0.9),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: BorderSide(color: focusColor, width: 1.6),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Color(0xFFFF3B30), width: 1.2),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Color(0xFFFF3B30), width: 1.6),
-      ),
+      errorBorder: border(BorderSide(color: error, width: 1.5)),
+      focusedErrorBorder: border(BorderSide(color: error, width: 2)),
     );
   }
 
@@ -724,14 +300,15 @@ class AppTheme {
       seedColor: p.primary,
       brightness: Brightness.light,
       primary: p.primary,
-      secondary: p.secondary,
-      tertiary: p.accentTeal,
+      onPrimary: Colors.white,
+      secondary: p.accent,
+      tertiary: p.accent,
       surface: Colors.white,
     );
     final colorScheme = baseScheme.copyWith(
-      outlineVariant: const Color.fromRGBO(0, 0, 0, 0.08),
+      outlineVariant: lineLight,
       surfaceContainerHighest: p.lightTintSurface,
-      surfaceContainerLow: const Color.fromRGBO(255, 255, 255, 0.78),
+      surfaceContainerLow: fillLight,
       onSurface: iosLabelLight,
       onSurfaceVariant: iosSecondaryLabelLight,
     );
@@ -749,14 +326,14 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: iosLabelLight,
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.5,
+          fontSize: 27,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.6,
           fontFamilyFallback: _iosFontFallbacks,
         ),
       ),
       cardTheme: CardThemeData(
-        color: const Color.fromRGBO(255, 255, 255, 0.72),
+        color: fillLight,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
@@ -769,9 +346,9 @@ class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(24),
           ),
           textStyle: const TextStyle(
             fontSize: 14,
@@ -783,9 +360,9 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(24),
           ),
           textStyle: const TextStyle(
             fontSize: 14,
@@ -804,14 +381,15 @@ class AppTheme {
       seedColor: p.primaryDark,
       brightness: Brightness.dark,
       primary: p.primaryDark,
-      secondary: p.secondaryDark,
-      tertiary: p.accentTeal,
+      onPrimary: ink,
+      secondary: p.accent,
+      tertiary: p.accent,
       surface: p.darkTintSurface,
     );
     final colorScheme = baseScheme.copyWith(
-      outlineVariant: const Color.fromRGBO(255, 255, 255, 0.11),
+      outlineVariant: lineDark,
       surfaceContainerHighest: p.darkTintSurface,
-      surfaceContainerLow: const Color.fromRGBO(28, 30, 38, 0.72),
+      surfaceContainerLow: fillDark,
       onSurface: iosLabelDark,
       onSurfaceVariant: iosSecondaryLabelDark,
     );
@@ -829,19 +407,14 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: iosLabelDark,
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.5,
+          fontSize: 27,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.6,
           fontFamilyFallback: _iosFontFallbacks,
         ),
       ),
       cardTheme: CardThemeData(
-        color: Color.fromRGBO(
-          (p.darkTintSurface.r * 255).round(),
-          (p.darkTintSurface.g * 255).round(),
-          (p.darkTintSurface.b * 255).round(),
-          0.68,
-        ),
+        color: fillDark,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
@@ -854,9 +427,9 @@ class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(24),
           ),
           textStyle: const TextStyle(
             fontSize: 14,
@@ -868,9 +441,9 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(24),
           ),
           textStyle: const TextStyle(
             fontSize: 14,
@@ -882,6 +455,38 @@ class AppTheme {
       ),
     );
   }
+}
+
+/// Viền ô nhập nền xám: nhãn nổi nằm gọn bên trong ô thay vì đè lên mép.
+class FilledFieldBorder extends OutlineInputBorder {
+  const FilledFieldBorder({super.borderSide, super.borderRadius});
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0.0,
+    double gapPercentage = 0.0,
+    TextDirection? textDirection,
+  }) {
+    // Nhãn nằm trong ô nên viền vẽ liền, không chừa khe.
+    super.paint(canvas, rect, textDirection: textDirection);
+  }
+
+  @override
+  FilledFieldBorder copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) =>
+      FilledFieldBorder(
+        borderSide: borderSide ?? this.borderSide,
+        borderRadius: borderRadius ?? this.borderRadius,
+      );
 }
 
 /// Hiệu ứng cuộn đàn hồi mượt chuẩn iOS trên mọi thiết bị.

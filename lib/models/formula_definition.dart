@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
 
 /// Định nghĩa một công thức trong Menu để dễ dàng quản lý và mở rộng.
 class FormulaDefinition {
@@ -20,7 +19,6 @@ class FormulaDefinition {
   final String shortFormula;
   final String description;
   final IconData icon;
-  final LinearGradient gradient;
   final bool isReady;
 
   const FormulaDefinition({
@@ -30,12 +28,28 @@ class FormulaDefinition {
     required this.shortFormula,
     required this.description,
     required this.icon,
-    required this.gradient,
     this.isReady = true,
   });
 
-  /// Lấy gradient thích ứng theo bảng màu Liquid Glass hiện tại.
-  LinearGradient get activeGradient => AppTheme.formulaGradientById(id);
+  /// Tìm công thức từ tiêu đề đã lưu trong lịch sử, vd "TL chênh lệch (6 cọc)".
+  static String? idForHistoryTitle(String title) {
+    final base = title.split('(').first.trim();
+    for (final f in catalog) {
+      if (f.shortTitle.split('(').first.trim() == base) return f.id;
+    }
+    return null;
+  }
+
+  /// Dòng mô tả rất ngắn cho ô công thức ở Trang chủ.
+  String get tagline => switch (id) {
+        weightDeviationId => 'So với TL khô chuẩn',
+        dryingMoistureId => 'Trước và sau sấy',
+        flatPulleyId => 'Tốc độ, độ xoắn',
+        coreYarnFactorId => 'Lõi 20D, 40D, 70D',
+        standardDryWeightId => 'Hiệu số ÷ 10.85',
+        cvbId => 'Độ lệch giữa các mẫu',
+        _ => shortFormula,
+      };
 
   static const List<FormulaDefinition> catalog = [
     FormulaDefinition(
@@ -45,11 +59,6 @@ class FormulaDefinition {
       shortFormula: '583.1 ÷ Chỉ số',
       description: 'Tính 2 chiều Chỉ số ↔ Hiệu số (làm tròn 1 số lẻ), hỗ trợ sợi xe',
       icon: Icons.calculate_rounded,
-      gradient: LinearGradient(
-        colors: [Color(0xFF007AFF), Color(0xFF32ADE6)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
       isReady: true,
     ),
     FormulaDefinition(
@@ -60,11 +69,6 @@ class FormulaDefinition {
       description:
           'Tính hiệu số bình quân, hồi ẩm bình quân, TL khô TN sợi lõi & bảng 40D/70D',
       icon: Icons.donut_large_rounded,
-      gradient: LinearGradient(
-        colors: [Color(0xFF5856D6), Color(0xFF007AFF)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
       isReady: true,
     ),
     FormulaDefinition(
@@ -74,11 +78,6 @@ class FormulaDefinition {
       shortFormula: '(Trước - Sau) ÷ Sau × 100',
       description: 'Tính % độ ẩm mẫu sợi/vải theo khối lượng trước và sau khi sấy',
       icon: Icons.water_drop_rounded,
-      gradient: LinearGradient(
-        colors: [Color(0xFF00C7BE), Color(0xFF30D158)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
       isReady: true,
     ),
     FormulaDefinition(
@@ -88,11 +87,6 @@ class FormulaDefinition {
       shortFormula: 'Hiệu số sợi ÷ 10.85',
       description: 'Tính từ Chỉ số hoặc Hiệu số sợi, làm tròn 3 chữ số thập phân',
       icon: Icons.balance_rounded,
-      gradient: LinearGradient(
-        colors: [Color(0xFF30B0C7), Color(0xFF007AFF)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
       isReady: true,
     ),
     FormulaDefinition(
@@ -101,13 +95,8 @@ class FormulaDefinition {
       shortTitle: 'TL chênh lệch',
       shortFormula: '(N cọc÷N÷1.064 − Chuẩn)÷Chuẩn×100',
       description:
-          'Tính % trọng lượng chênh lệch từ Chỉ số và quay 1–8 cọc 100m',
+          'Tính % trọng lượng chênh lệch từ Chỉ số, TL khô chuẩn hoặc sợi lõi và quay 1–8 cọc 100m',
       icon: Icons.compare_arrows_rounded,
-      gradient: LinearGradient(
-        colors: [Color(0xFFFF2D55), Color(0xFFFF6482)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
       isReady: true,
     ),
     FormulaDefinition(
@@ -117,11 +106,6 @@ class FormulaDefinition {
       shortFormula: '(S ÷ TB) × 100',
       description: 'Nhập 10 ô mẫu cân, tự tính Trung bình, Max/Min, S và CVb (%)',
       icon: Icons.analytics_rounded,
-      gradient: LinearGradient(
-        colors: [Color(0xFFAF52DE), Color(0xFF5856D6)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
       isReady: true,
     ),
     FormulaDefinition(
@@ -131,11 +115,6 @@ class FormulaDefinition {
       shortFormula: 'Tốc độ ÷ 3.15 ÷ (25|27) ÷ Xoắn',
       description: 'Tính curoa dẹt theo Tốc độ, hệ số 25 hoặc 27 và Độ xoắn',
       icon: Icons.settings_suggest_rounded,
-      gradient: LinearGradient(
-        colors: [Color(0xFF5856D6), Color(0xFF0A84FF)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
       isReady: true,
     ),
     FormulaDefinition(
@@ -146,11 +125,6 @@ class FormulaDefinition {
       description:
           'Bảng quy định giảm NSL1–NSL5, T1–T3, H và N, DS, SFI/D theo chỉ số',
       icon: Icons.table_chart_rounded,
-      gradient: LinearGradient(
-        colors: [Color(0xFFFF9500), Color(0xFFFF5E3A)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
       isReady: true,
     ),
     FormulaDefinition(
@@ -161,11 +135,6 @@ class FormulaDefinition {
       description:
           'Bảng có sẵn Hiệu số sợi và Trọng lượng khô tiêu chuẩn theo 27 chỉ số',
       icon: Icons.view_list_rounded,
-      gradient: LinearGradient(
-        colors: [Color(0xFF00C7BE), Color(0xFF007AFF)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
       isReady: true,
     ),
   ];

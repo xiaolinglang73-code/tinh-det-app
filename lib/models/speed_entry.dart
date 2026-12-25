@@ -155,6 +155,66 @@ class SpeedEntry {
     return matchesPreparedQuery(prepared.tokens, prepared.compactTokens);
   }
 
+  static const String _importIdPrefix = 'xl2|';
+
+  /// Khóa nhận diện dòng Excel theo nội dung (sheet, ngày, máy, nhóm, mã hàng),
+  /// không phụ thuộc vị trí dòng trong file.
+  String get _importKeyBase {
+    final date = dateSortKey % 10000 == 0 ? 0 : dateSortKey;
+    return '$_importIdPrefix${[
+      sheetName.trim(),
+      date,
+      machine.trim().toUpperCase(),
+      group.trim().toUpperCase(),
+      productCode.trim().toUpperCase(),
+    ].join('|')}';
+  }
+
+  /// Dòng nhập từ Excel bằng bản cũ có id dạng `sheet_dòng_mã_máy`.
+  bool get _hasLegacyImportId =>
+      id.startsWith('${sheetName}_${rowOrder - 1}_');
+
+  /// Gán id theo nội dung cho dòng vừa đọc từ Excel và dòng do bản cũ nhập.
+  /// Các dòng giống hệt nhau được đánh số thứ tự để không đè lên nhau.
+  static List<SpeedEntry> withImportIds(List<SpeedEntry> entries) {
+    final used = <String>{
+      for (final e in entries)
+        if (e.id.startsWith(_importIdPrefix)) e.id,
+    };
+    final counts = <String, int>{};
+    return [
+      for (final e in entries)
+        if (e._hasLegacyImportId)
+          e.copyWith(id: _nextImportId(e._importKeyBase, used, counts))
+        else
+          e,
+    ];
+  }
+
+  static String _nextImportId(
+    String base,
+    Set<String> used,
+    Map<String, int> counts,
+  ) {
+    var n = (counts[base] ?? 0) + 1;
+    while (!used.add('$base|$n')) {
+      n++;
+    }
+    counts[base] = n;
+    return '$base|$n';
+  }
+
+  /// Gộp [incoming] vào [existing]: cùng một dòng thì lấy bản mới, còn lại giữ cả hai.
+  static List<SpeedEntry> merge(
+    List<SpeedEntry> existing,
+    List<SpeedEntry> incoming,
+  ) {
+    return <String, SpeedEntry>{
+      for (final e in withImportIds(existing)) e.id: e,
+      for (final e in withImportIds(incoming)) e.id: e,
+    }.values.toList();
+  }
+
   /// So sánh hai bản ghi theo thứ tự **mới nhất đến cũ nhất**.
   static int compareNewestFirst(SpeedEntry a, SpeedEntry b) {
     final dateCmp = b.dateSortKey.compareTo(a.dateSortKey);

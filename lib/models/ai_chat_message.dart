@@ -200,6 +200,62 @@ enum AiSessionVerdict {
     }
   }
 
+  static final RegExp _markdownChars = RegExp(r'[*`#_]+');
+  static final RegExp _negatedMismatch = RegExp(
+    r'\b(?:khong|chua)(?:\s+(?:co|bi|phat|hien|thay|con|bat|ky|dau|hieu|gi|diem|su|nao))*'
+    r'\s+(?:sai lech|lech|sai|nham)\b',
+  );
+  static final RegExp _mismatchWords = RegExp(
+    r'\b(?:lech|sai|nham)\b|\b(?:khong|chua)(?:\s+\w+){0,2}\s+(?:khop|dat)\b',
+  );
+  static final RegExp _unclearWords = RegExp(
+    r'\bthieu\b|\bmot phan\b|\b(?:khong|chua)\s+(?:du|ro|the|doc|xac dinh)\b',
+  );
+  static final RegExp _matchedWord = RegExp(r'\bkhop\b');
+
+  /// Bỏ các cụm phủ định như "không có sai lệch" khỏi chuỗi đã chuẩn hóa không dấu.
+  static String withoutNegatedMismatch(String normalized) =>
+      normalized.replaceAll(_negatedMismatch, ' ');
+
+  /// Đọc kết luận từ câu trả lời của AI, chỉ dựa vào dòng "KẾT LUẬN NHANH".
+  /// Không bao giờ trả về [matched] nếu dòng đó không ghi rõ là khớp.
+  static AiSessionVerdict fromAiText(String text) {
+    const marker = 'ket luan nhanh';
+    final lines = text
+        .split('\n')
+        .map((l) => VietnameseSearch.normalize(l.replaceAll(_markdownChars, '')))
+        .where((l) => l.isNotEmpty)
+        .toList();
+
+    for (var i = 0; i < lines.length; i++) {
+      final at = lines[i].indexOf(marker);
+      if (at < 0) continue;
+      var conclusion = lines[i].substring(at + marker.length);
+      if (!conclusion.contains(RegExp(r'\w')) && i + 1 < lines.length) {
+        conclusion = lines[i + 1];
+      }
+      conclusion = withoutNegatedMismatch(conclusion);
+      if (_mismatchWords.hasMatch(conclusion)) return mismatch;
+      if (_unclearWords.hasMatch(conclusion)) return unclear;
+      if (_matchedWord.hasMatch(conclusion)) return matched;
+      return unclear;
+    }
+
+    final body = withoutNegatedMismatch(lines.join(' '));
+    if (body.contains('co sai lech') ||
+        body.contains('khong khop') ||
+        body.contains('chua khop') ||
+        body.contains('bi lech') ||
+        body.contains('nham may') ||
+        body.contains('lech may')) {
+      return mismatch;
+    }
+    if (body.contains('chua du ro') || body.contains('thieu du lieu')) {
+      return unclear;
+    }
+    return info;
+  }
+
   static AiSessionVerdict fromRaw(String? raw) {
     for (final v in AiSessionVerdict.values) {
       if (v.name == raw) return v;
@@ -261,19 +317,7 @@ class AiChatSession {
     for (var i = messages.length - 1; i >= 0; i--) {
       final msg = messages[i];
       if (!msg.isUser && !msg.isError && verdict == AiSessionVerdict.info) {
-        final norm = VietnameseSearch.normalize(msg.text);
-        if (norm.contains('co sai lech') ||
-            norm.contains('khong khop') ||
-            norm.contains('bi lech') ||
-            norm.contains('nham may') ||
-            norm.contains('lech may')) {
-          verdict = AiSessionVerdict.mismatch;
-        } else if (norm.contains('chua du ro') ||
-            norm.contains('thieu du lieu')) {
-          verdict = AiSessionVerdict.unclear;
-        } else if (norm.contains('ket luan nhanh') && norm.contains('khop')) {
-          verdict = AiSessionVerdict.matched;
-        }
+        verdict = AiSessionVerdict.fromAiText(msg.text);
       }
 
       machine ??= _extractMachineLabel(msg.text);
@@ -373,21 +417,21 @@ class AiChatSession {
         : const <AiChatMessage>[];
     final storedMachine = json['machineLabel'] as String?;
     final storedVerdict = json['verdict'] as String?;
-    final inferred = (storedMachine == null || storedVerdict == null)
-        ? inferMetadata(
-            messages: msgs,
-            technologyName: json['technologyName'] as String?,
-          )
-        : null;
+    // Luôn đọc lại kết luận từ nội dung chat vì nhãn do bản cũ lưu có thể bị ngược.
+    final inferred = inferMetadata(
+      messages: msgs,
+      technologyName: json['technologyName'] as String?,
+    );
+    final hasAiReply = msgs.any((m) => !m.isUser && !m.isError);
     return AiChatSession(
       id: (json['id'] as String?) ?? '',
       title: (json['title'] as String?) ?? 'Trao đổi với YIDOAN AI',
       technologyId: json['technologyId'] as String?,
       technologyName: json['technologyName'] as String?,
-      machineLabel: storedMachine ?? inferred?.machineLabel,
-      verdict: storedVerdict != null
-          ? AiSessionVerdict.fromRaw(storedVerdict)
-          : (inferred?.verdict ?? AiSessionVerdict.info),
+      machineLabel: storedMachine ?? inferred.machineLabel,
+      verdict: hasAiReply
+          ? inferred.verdict
+          : AiSessionVerdict.fromRaw(storedVerdict),
       createdAt:
           DateTime.tryParse((json['createdAt'] as String?) ?? '') ??
           DateTime.now(),

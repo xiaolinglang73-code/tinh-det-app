@@ -8,10 +8,13 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/note_item.dart';
 import 'local_media_helper.dart';
+import 'safe_json_file.dart';
 
 List<NoteItem> _decodeNotesIsolate(String raw) {
   final decoded = jsonDecode(raw);
-  if (decoded is! List) return [];
+  if (decoded is! List) {
+    throw const FormatException('Dữ liệu không phải danh sách.');
+  }
   final notes = decoded
       .whereType<Map>()
       .map((e) => NoteItem.fromJson(Map<String, dynamic>.from(e)))
@@ -137,16 +140,16 @@ class NoteStorage {
 
   Future<List<NoteItem>?> _loadFromDisk() async {
     try {
-      final file = await _getDataFile();
-      if (!await file.exists()) return [];
-
-      final content = await file.readAsString();
-      if (content.trim().isEmpty) return [];
-
-      if (content.length > 64 * 1024) {
-        return await compute(_decodeNotesIsolate, content);
-      }
-      return _decodeNotesIsolate(content);
+      return await SafeJsonFile.read(
+            await _getDataFile(),
+            (raw) => raw.length > 64 * 1024
+                ? compute(_decodeNotesIsolate, raw)
+                : _decodeNotesIsolate(raw),
+          ) ??
+          [];
+    } on FileSystemException {
+      // Tạm thời không đọc được: báo lỗi thay vì coi là trống để không ghi đè dữ liệu cũ.
+      rethrow;
     } catch (_) {
       return null;
     }
@@ -167,7 +170,7 @@ class NoteStorage {
     final encoded = notes.length > 120
         ? await compute(_encodeNotesJsonIsolate, jsonList)
         : jsonEncode(jsonList);
-    await file.writeAsString(encoded, flush: true);
+    await SafeJsonFile.write(file, encoded);
     _cachedDiskNotes = List<NoteItem>.unmodifiable(notes);
   }
 

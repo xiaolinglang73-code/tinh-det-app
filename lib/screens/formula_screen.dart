@@ -6,7 +6,7 @@ import '../models/formula_definition.dart';
 import '../services/calculation_history_storage.dart';
 import '../services/formula_calculator.dart';
 import '../theme/app_theme.dart';
-import '../widgets/liquid_glass.dart';
+import '../widgets/app_surface.dart';
 import '../widgets/modern_controls.dart';
 import '../widgets/rework_cotton_table_card.dart';
 import '../widgets/standard_yarn_table_card.dart';
@@ -68,11 +68,13 @@ class FormulaScreenState extends State<FormulaScreen> {
   String? _pulleyErrorText;
 
   // Bộ điều khiển công thức 6: Trọng lượng chênh lệch (%)
+  WeightDeviationBasis _devBasis = WeightDeviationBasis.yarnCount;
   final TextEditingController _devCountController = TextEditingController();
+  final TextEditingController _devStdDryController = TextEditingController();
   final TextEditingController _devSixSpindlesController =
       TextEditingController();
   int _devSpindleCount = kDefaultSpindlesCount;
-  StandardDryWeightResult? _devPreviewStd;
+  String? _devPreviewText;
   WeightDeviationResult? _devResult;
   String? _devErrorText;
 
@@ -113,10 +115,15 @@ class FormulaScreenState extends State<FormulaScreen> {
     _pulleySpeedController.addListener(_recalculatePulley);
     _pulleyTwistController.addListener(_recalculatePulley);
     _devCountController.addListener(_recalculateWeightDeviation);
+    _devStdDryController.addListener(_recalculateWeightDeviation);
     _devSixSpindlesController.addListener(_recalculateWeightDeviation);
     _coreCountController.addListener(_recalculateCoreYarnFactor);
     _coreDenierController.addListener(_recalculateCoreYarnFactor);
     _coreDraftController.addListener(_recalculateCoreYarnFactor);
+    // Thẻ TL chênh lệch (chế độ Sợi lõi) dùng chung 3 ô nhập của thẻ Hiệu số sợi lõi.
+    _coreCountController.addListener(_recalculateWeightDeviation);
+    _coreDenierController.addListener(_recalculateWeightDeviation);
+    _coreDraftController.addListener(_recalculateWeightDeviation);
     _loadSavedHistory();
   }
 
@@ -146,6 +153,10 @@ class FormulaScreenState extends State<FormulaScreen> {
     _pulleySpeedController.removeListener(_recalculatePulley);
     _pulleyTwistController.removeListener(_recalculatePulley);
     _devCountController.removeListener(_recalculateWeightDeviation);
+    _devStdDryController.removeListener(_recalculateWeightDeviation);
+    _coreCountController.removeListener(_recalculateWeightDeviation);
+    _coreDenierController.removeListener(_recalculateWeightDeviation);
+    _coreDraftController.removeListener(_recalculateWeightDeviation);
     _devSixSpindlesController.removeListener(_recalculateWeightDeviation);
     _coreCountController.removeListener(_recalculateCoreYarnFactor);
     _coreDenierController.removeListener(_recalculateCoreYarnFactor);
@@ -159,6 +170,7 @@ class FormulaScreenState extends State<FormulaScreen> {
     _pulleySpeedController.dispose();
     _pulleyTwistController.dispose();
     _devCountController.dispose();
+    _devStdDryController.dispose();
     _devSixSpindlesController.dispose();
     _coreCountController.dispose();
     _coreDenierController.dispose();
@@ -421,45 +433,82 @@ class FormulaScreenState extends State<FormulaScreen> {
   }
 
   void _recalculateWeightDeviation() {
-    final countRaw = _devCountController.text.trim();
-    final sixRaw = _devSixSpindlesController.text.trim();
+    final weightRaw = _devSixSpindlesController.text.trim();
 
-    final stdPreview = countRaw.isEmpty
-        ? null
-        : FormulaCalculator.calculateStandardDryWeight(
-            rawInput: countRaw,
-            inputMode: StandardDryWeightInputMode.fromYarnCount,
-          );
+    double? standardDry;
+    String? preview;
+    String? basisError;
 
-    if (countRaw.isEmpty || sixRaw.isEmpty) {
-      setState(() {
-        _devPreviewStd = stdPreview;
-        _devResult = null;
-        _devErrorText = (countRaw.isNotEmpty && stdPreview == null)
-            ? 'Chỉ số sợi không hợp lệ'
-            : null;
-      });
-      return;
+    switch (_devBasis) {
+      case WeightDeviationBasis.yarnCount:
+        final raw = _devCountController.text.trim();
+        final std = FormulaCalculator.calculateStandardDryWeight(
+          rawInput: raw,
+          inputMode: StandardDryWeightInputMode.fromYarnCount,
+        );
+        if (std != null) {
+          standardDry = std.roundedDryWeight;
+          preview =
+              'Hiệu số sợi: ${std.yarnFactorUsed.toStringAsFixed(1)}   •   TL khô chuẩn: ${std.formattedThreeDecimals}';
+        } else if (raw.isNotEmpty) {
+          basisError = 'Chỉ số sợi không hợp lệ';
+        }
+      case WeightDeviationBasis.standardDryWeight:
+        final raw = _devStdDryController.text.trim();
+        standardDry = FormulaCalculator.parseInput(raw, allowPlySyntax: false)
+            ?.effectiveValue;
+        if (standardDry == null && raw.isNotEmpty) {
+          basisError = 'Trọng lượng khô tiêu chuẩn không hợp lệ';
+        }
+      case WeightDeviationBasis.coreYarnFactor:
+        final inputs = [
+          _coreCountController.text.trim(),
+          _coreDenierController.text.trim(),
+          _coreDraftController.text.trim(),
+        ];
+        final core = FormulaCalculator.calculateCoreYarnFactor(
+          rawYarnCount: inputs[0],
+          rawCoreDenier: inputs[1],
+          rawCoreDraftRatio: inputs[2],
+        );
+        if (core != null) {
+          standardDry = core.standardDryWeight;
+          preview =
+              'Hiệu số BQ: ${core.formattedAverageFactor}   •   Hệ số chia: ${core.formattedMoistureDivisor}   •   TL khô chuẩn: ${core.formattedStandardDryWeight}';
+        } else if (inputs.every((v) => v.isNotEmpty)) {
+          basisError = 'Chỉ số sợi, Trọng lượng lõi (D) và Bội số lõi phải > 0';
+        }
     }
 
-    final calc = FormulaCalculator.calculateWeightDeviation(
-      rawYarnCount: countRaw,
-      rawSixSpindlesWeight: sixRaw,
-      spindleCount: _devSpindleCount,
-    );
+    WeightDeviationResult? calc;
+    var error = basisError;
+    if (standardDry != null && weightRaw.isNotEmpty) {
+      calc = FormulaCalculator.calculateWeightDeviationFromStandard(
+        standardDryWeight: standardDry,
+        rawSpindlesWeight: weightRaw,
+        spindleCount: _devSpindleCount,
+      );
+      if (calc == null) {
+        error =
+            'Vui lòng nhập trọng lượng $_devSpindleCount cọc 100m và TL khô chuẩn > 0';
+      }
+    }
 
     setState(() {
-      _devPreviewStd = stdPreview;
-      if (calc == null) {
-        _devResult = null;
-        _devErrorText =
-            'Vui lòng nhập Chỉ số sợi và trọng lượng $_devSpindleCount cọc 100m > 0';
-      } else {
-        _devResult = calc;
-        _devErrorText = null;
-      }
+      _devPreviewText = preview;
+      _devResult = calc;
+      _devErrorText = error;
     });
   }
+
+  String get _devBasisSummary => switch (_devBasis) {
+        WeightDeviationBasis.yarnCount =>
+          'Chỉ số: ${_devCountController.text.trim()}',
+        WeightDeviationBasis.standardDryWeight =>
+          'TL khô chuẩn: ${_devStdDryController.text.trim()}',
+        WeightDeviationBasis.coreYarnFactor =>
+          'Sợi lõi CS: ${_coreCountController.text.trim()}, ${_coreDenierController.text.trim()}D, BS: ${_coreDraftController.text.trim()}',
+      };
 
   void _saveWeightDeviationHistory() {
     final result = _devResult;
@@ -469,7 +518,7 @@ class FormulaScreenState extends State<FormulaScreen> {
       CalculationHistoryItem(
         formulaTitle: 'TL chênh lệch (${result.spindleCount} cọc)',
         inputSummary:
-            'Chỉ số: ${_devCountController.text.trim()} | ${result.spindleCount} cọc 100m: ${FormulaCalculator.formatClean(result.totalSpindlesWeight, maxDecimals: 3)}',
+            '$_devBasisSummary | ${result.spindleCount} cọc 100m: ${FormulaCalculator.formatClean(result.totalSpindlesWeight, maxDecimals: 3)}',
         resultSummary: 'Chênh lệch = ${result.formatSignedPercent()}%',
         expression: result.expression,
         timestamp: DateTime.now(),
@@ -629,216 +678,204 @@ class FormulaScreenState extends State<FormulaScreen> {
   }
 
   String _formatTime(DateTime dt) {
-    final hh = dt.hour.toString().padLeft(2, '0');
-    final mm = dt.minute.toString().padLeft(2, '0');
-    return '$hh:$mm';
+    String two(int v) => v.toString().padLeft(2, '0');
+    final time = '${two(dt.hour)}:${two(dt.minute)}';
+    final now = DateTime.now();
+    final isToday =
+        dt.year == now.year && dt.month == now.month && dt.day == now.day;
+    return isToday ? time : '${two(dt.day)}/${two(dt.month)} $time';
+  }
+
+  Future<void> openFormulaPicker() async {
+    FocusScope.of(context).unfocus();
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _FormulaPickerSheet(selectedId: widget.selectedFormulaId),
+    );
+    if (picked != null && mounted) widget.onSelectFormula?.call(picked);
+  }
+
+  /// Kết quả đưa lên khối đầu trang; `null` với các bảng tra.
+  _FormulaHeroData? _heroData(String id) {
+    String clean(double v, int decimals) =>
+        FormulaCalculator.formatClean(v, maxDecimals: decimals);
+
+    switch (id) {
+      case FormulaDefinition.reworkCottonTableId:
+      case FormulaDefinition.standardYarnTableId:
+        return null;
+      case FormulaDefinition.weightDeviationId:
+        final r = _devResult;
+        return _FormulaHeroData(
+          value: r == null ? null : '${r.formatSignedPercent()}%',
+          note: r == null
+              ? 'Nhập ${_devBasisInputLabel()} và trọng lượng $_devSpindleCount cọc'
+              : 'Thực tế ${r.formattedActualDry3}   TL khô chuẩn ${r.formattedStandardDry3}',
+          gaugePercent: r?.deviationPercent,
+          showGauge: true,
+        );
+      case FormulaDefinition.coreYarnFactorId:
+        final r = _coreResult;
+        return _FormulaHeroData(
+          value: r?.formattedAverageFactor,
+          note: r == null
+              ? 'Nhập chỉ số sợi, trọng lượng lõi và bội số lõi'
+              : 'Hiệu số bình quân = ${r.formattedCoreFactor} + ${r.formattedFiberFactor}',
+          second: r == null
+              ? null
+              : ('TL khô tiêu chuẩn', r.formattedStandardDryWeight),
+        );
+      case FormulaDefinition.dryingMoistureId:
+        final r = _moistureResult;
+        return _FormulaHeroData(
+          value: r == null ? null : '${r.formattedPercent}%',
+          note: r == null
+              ? 'Nhập khối lượng trước sấy và sau sấy'
+              : 'Làm tròn 1 số lẻ: ${r.formattedOneDecimal}%',
+        );
+      case FormulaDefinition.standardDryWeightId:
+        final r = _dryWeightResult;
+        return _FormulaHeroData(
+          value: r?.formattedThreeDecimals,
+          note: r == null
+              ? 'Nhập chỉ số hoặc hiệu số sợi'
+              : 'Chưa làm tròn: ${clean(r.rawDryWeight, 5)}',
+        );
+      case FormulaDefinition.cvbId:
+        final r = _cvbResult;
+        return _FormulaHeroData(
+          value: r == null ? null : '${r.formattedCvb}%',
+          note: r == null ? 'Nhập ít nhất 2 mẫu' : 'Tính từ ${r.count} mẫu',
+        );
+      case FormulaDefinition.flatPulleyId:
+        final r = _pulleyResult;
+        return _FormulaHeroData(
+          value: r?.formattedMain,
+          note: r == null
+              ? 'Nhập tốc độ và độ xoắn'
+              : 'Hệ số ${r.factor.divisor}, chưa làm tròn: ${clean(r.rawValue, 4)}',
+        );
+      default:
+        final r = _yarnResult;
+        return _FormulaHeroData(
+          value: r?.formattedRounded,
+          note: r == null
+              ? (_direction == YarnFactorDirection.countToFactor
+                  ? 'Nhập chỉ số sợi'
+                  : 'Nhập hiệu số sợi')
+              : 'Chưa làm tròn: ${clean(r.value, 4)}',
+        );
+    }
+  }
+
+  Widget _buildFormulaBody(String id, ThemeData theme, ColorScheme scheme) {
+    return switch (id) {
+      FormulaDefinition.coreYarnFactorId =>
+        _buildCoreYarnFactorCard(theme, scheme),
+      FormulaDefinition.dryingMoistureId =>
+        _buildDryingMoistureCard(theme, scheme),
+      FormulaDefinition.standardDryWeightId =>
+        _buildStandardDryWeightCard(theme, scheme),
+      FormulaDefinition.weightDeviationId =>
+        _buildWeightDeviationCard(theme, scheme),
+      FormulaDefinition.cvbId => _buildCvbCard(theme, scheme),
+      FormulaDefinition.flatPulleyId => _buildFlatPulleyCard(theme, scheme),
+      FormulaDefinition.reworkCottonTableId => const ReworkCottonTableCard(),
+      FormulaDefinition.standardYarnTableId => const StandardYarnTableCard(),
+      _ => _buildYarnFactorCard(theme, scheme),
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final selectedId = widget.selectedFormulaId;
-    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 40;
+    final id = widget.selectedFormulaId;
+    final formula = FormulaDefinition.catalog.firstWhere(
+      (f) => f.id == id,
+      orElse: () => FormulaDefinition.catalog.first,
+    );
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          title: const Text('Công thức dệt'),
-          centerTitle: false,
-        ),
-        body: Stack(
+        body: Column(
           children: [
-            ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 108),
-          children: [
-            // Thanh chọn nhanh gọn các công thức: hiển thị đầy đủ không cần lướt ngang
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: FormulaDefinition.catalog.map((formula) {
-                final isSelected = formula.id == selectedId;
-                final isDark = theme.brightness == Brightness.dark;
-                final activeGrad = formula.activeGradient;
-                final rawAccent = activeGrad.colors.first;
-                final accent = isDark
-                    ? Color.lerp(rawAccent, Colors.white, 0.25)!
-                    : rawAccent;
-
-                return GestureDetector(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    widget.onSelectFormula?.call(formula.id);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 190),
-                    curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: isSelected ? activeGrad : null,
-                      color: isSelected
-                          ? null
-                          : (isDark
-                                ? const Color.fromRGBO(255, 255, 255, 0.08)
-                                : Colors.white.withValues(alpha: 0.72)),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isSelected
-                            ? const Color.fromRGBO(255, 255, 255, 0.36)
-                            : (isDark
-                                  ? const Color.fromRGBO(255, 255, 255, 0.14)
-                                  : const Color.fromRGBO(255, 255, 255, 0.92)),
-                        width: 0.9,
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: rawAccent.withValues(alpha: 0.26),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          formula.icon,
-                          size: 15,
-                          color: isSelected ? Colors.white : accent,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          formula.shortTitle,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            letterSpacing: -0.15,
-                            fontWeight: FontWeight.w600,
-                            color: isSelected
-                                ? Colors.white
-                                : (isDark
-                                      ? AppTheme.iosLabelDark
-                                      : AppTheme.iosLabelLight),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
+            _FormulaHero(
+              formula: formula,
+              data: _heroData(id),
+              onChangeFormula: openFormulaPicker,
             ),
-            const SizedBox(height: 14),
-
-            // Hiển thị thẻ công thức đang chọn với hiệu ứng trượt & hiện mượt
-            TweenAnimationBuilder<double>(
-              key: ValueKey(selectedId),
-              tween: Tween(begin: 0.0, end: 1.0),
-              duration: const Duration(milliseconds: 170),
-              curve: Curves.easeOutCubic,
-              builder: (context, value, child) {
-                return Opacity(
-                  opacity: 0.45 + 0.55 * value,
-                  child: Transform.translate(
-                    offset: Offset(0, 6 * (1 - value)),
-                    child: child,
-                  ),
-                );
-              },
-              child: switch (selectedId) {
-                FormulaDefinition.coreYarnFactorId =>
-                  _buildCoreYarnFactorCard(theme, colorScheme),
-                FormulaDefinition.dryingMoistureId =>
-                  _buildDryingMoistureCard(theme, colorScheme),
-                FormulaDefinition.standardDryWeightId =>
-                  _buildStandardDryWeightCard(theme, colorScheme),
-                FormulaDefinition.weightDeviationId =>
-                  _buildWeightDeviationCard(theme, colorScheme),
-                FormulaDefinition.cvbId =>
-                  _buildCvbCard(theme, colorScheme),
-                FormulaDefinition.flatPulleyId =>
-                  _buildFlatPulleyCard(theme, colorScheme),
-                FormulaDefinition.reworkCottonTableId =>
-                  const ReworkCottonTableCard(),
-                FormulaDefinition.standardYarnTableId =>
-                  const StandardYarnTableCard(),
-                _ => _buildYarnFactorCard(theme, colorScheme),
-              },
-            ),
-
-            // Lịch sử tính toán gần đây
-            if (_history.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Expanded(
+              child: ListView(
+                key: ValueKey('formula_body_$id'),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 children: [
-                  Text(
-                    'Lịch sử tính gần đây',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _history.clear();
-                      });
-                      CalculationHistoryStorage.instance.saveAll(const []);
-                    },
-                    child: const Text('Xóa hết'),
-                  ),
+                  _buildFormulaBody(id, theme, theme.colorScheme),
+                  if (_history.isNotEmpty) ..._buildHistory(theme),
                 ],
               ),
-              const SizedBox(height: 6),
-              ..._history.map(
-                (item) => LiquidGlassSurface(
-                  borderRadius: 16,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  boxShadow: const [],
-                  child: ListTile(
-                    dense: true,
-                    title: Text(
-                      '[${item.formulaTitle}] ${item.resultSummary}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text('${item.inputSummary}\n${item.expression}'),
-                    isThreeLine: true,
-                    trailing: Text(
-                      _formatTime(item.timestamp),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-            if (isKeyboardOpen)
-              Positioned(
-                right: 14,
-                bottom: 10,
-                child: GradientPillButton(
-                  label: 'Xong',
-                  icon: Icons.keyboard_hide_rounded,
-                  gradient: AppTheme.brandGradient,
-                  compact: true,
-                  onPressed: () => FocusScope.of(context).unfocus(),
-                ),
-              ),
+            ),
           ],
         ),
       ),
     );
   }
 
+  List<Widget> _buildHistory(ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
+    return [
+      const SizedBox(height: 22),
+      Row(
+        children: [
+          Expanded(
+            child: Text('Đã lưu gần đây', style: theme.textTheme.titleLarge),
+          ),
+          TextButton(
+            onPressed: () {
+              setState(_history.clear);
+              CalculationHistoryStorage.instance.saveAll(const []);
+            },
+            child: const Text('Xóa hết'),
+          ),
+        ],
+      ),
+      for (final item in _history)
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: AppTheme.lineOf(isDark))),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.resultSummary, style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${item.formulaTitle}\n${item.inputSummary}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                _formatTime(item.timestamp),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
 
   void _updateUi(VoidCallback fn) => setState(fn);
 }

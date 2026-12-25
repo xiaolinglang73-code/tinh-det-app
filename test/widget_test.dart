@@ -3,13 +3,16 @@ import 'dart:io';
 
 import 'package:det_app/app.dart';
 import 'package:det_app/models/ai_chat_message.dart';
+import 'package:det_app/models/formula_definition.dart';
+import 'package:det_app/models/note_item.dart';
 import 'package:det_app/models/speed_entry.dart';
 import 'package:det_app/models/technology_item.dart';
 import 'package:det_app/screens/ai_chat_screen.dart';
 import 'package:det_app/screens/home_screen.dart';
+import 'package:det_app/screens/menu_screen.dart';
+import 'package:det_app/screens/notebook_screen.dart';
 import 'package:det_app/screens/speed_table_screen.dart';
 import 'package:det_app/screens/technology_detail_screen.dart';
-import 'package:det_app/screens/technology_screen.dart';
 import 'package:det_app/services/ai_chat_storage.dart';
 import 'package:det_app/services/ai_settings_storage.dart';
 import 'package:det_app/services/app_preferences_storage.dart';
@@ -19,7 +22,6 @@ import 'package:det_app/theme/app_theme.dart';
 import 'package:det_app/widgets/ai_response_view.dart';
 import 'package:det_app/widgets/app_logo.dart';
 import 'package:det_app/widgets/backup_restore_sheet.dart';
-import 'package:det_app/widgets/liquid_glass.dart';
 import 'package:det_app/widgets/modern_controls.dart';
 import 'package:det_app/widgets/standard_yarn_table_card.dart';
 import 'package:det_app/widgets/zoomable_photo_gallery.dart';
@@ -28,8 +30,47 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Chờ hiệu ứng chuyển cảnh xong. Không dùng `pumpAndSettle` khi mở cả app vì
+/// vòng xoay tải dữ liệu chạy mãi khi test không có bộ nhớ thật.
+Future<void> settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
+}
+
+/// Mở app rồi chọn một công thức qua tab Tính > Đổi công thức.
+Future<void> openFormula(WidgetTester tester, String id) async {
+  await tester.pumpWidget(const DetApp(showSplash: false));
+  await tester.pump(const Duration(milliseconds: 250));
+  await tapDock(tester, 'Tính');
+  await tester.tap(find.byKey(const ValueKey('change_formula_button')));
+  await settle(tester);
+  final option = find.byKey(ValueKey('formula_option_$id'));
+  await tester.scrollUntilVisible(
+    option,
+    120,
+    scrollable: find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await settle(tester);
+  await tester.tap(option);
+  await settle(tester);
+}
+
+Future<void> tapDock(WidgetTester tester, String label) async {
+  await tester.tap(
+    find.descendant(of: find.byType(IosBottomDock), matching: find.text(label)),
+  );
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+String formulaResult(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const ValueKey('formula_result')))
+    .data!;
+
 void main() {
-  testWidgets('Màn hình mở app hiển thị Logo YIDOAN và chuyển vào Menu',
+  testWidgets('Màn hình mở app hiển thị Logo YIDOAN và chuyển vào Trang chủ',
       (WidgetTester tester) async {
     await tester.pumpWidget(const DetApp(showSplash: true));
 
@@ -39,91 +80,63 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1700));
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Danh mục công thức'), findsOneWidget);
-    expect(find.text('Tính hiệu số sợi'), findsOneWidget);
-    expect(find.text('Tính độ ẩm sấy'), findsOneWidget);
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Công nghệ ảnh'), findsOneWidget);
+    expect(find.text('Đã kiểm hôm nay'), findsOneWidget);
+    expect(find.text('Hay dùng'), findsOneWidget);
+    expect(find.text('TL chênh lệch'), findsOneWidget);
   });
 
-  testWidgets('Từ Menu mở công thức Tính hiệu số sợi và tính 583.1 / 39.2 = 14.9',
+  testWidgets('Trang chủ mở công thức Hiệu số sợi và tính 583.1 / 39.2 = 14.9',
       (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(const DetApp(showSplash: false));
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Bấm vào công thức "Tính hiệu số sợi" trên Menu
-    await tester.tap(find.text('Tính hiệu số sợi'));
+    await tester.tap(find.text('Hiệu số sợi'));
     await tester.pump(const Duration(milliseconds: 200));
-
-    expect(find.text('Công thức dệt'), findsOneWidget);
+    expect(formulaResult(tester), '--');
 
     await tester.enterText(find.byType(TextField).first, '39.2');
     await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.text('14.9'), findsOneWidget);
+    expect(formulaResult(tester), '14.9');
   });
 
-  testWidgets('Chuyển sang tab Ghi chú hiển thị màn hình Ghi chú xưởng dệt',
-      (WidgetTester tester) async {
+  testWidgets('Tab Sổ tay gộp Công nghệ và Ghi chú', (WidgetTester tester) async {
     await tester.pumpWidget(const DetApp(showSplash: false));
     await tester.pump(const Duration(milliseconds: 200));
+    await tapDock(tester, 'Sổ tay');
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(IosBottomDock),
-        matching: find.text('Ghi chú'),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.text('Ghi chú xưởng dệt'), findsOneWidget);
+    for (final filter in NotebookFilter.values) {
+      expect(find.text(filter.label), findsOneWidget);
+    }
   });
 
-  testWidgets('Từ Menu mở công thức Tính độ ẩm sấy và tính (108.5 - 100) / 100 * 100 = 8.5%',
+  testWidgets('Độ ẩm sấy (108.5 - 100) / 100 * 100 = 8.5%',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const DetApp(showSplash: false));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.text('Tính độ ẩm sấy'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await openFormula(tester, FormulaDefinition.dryingMoistureId);
 
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), '108.5');
     await tester.enterText(fields.at(1), '100');
     await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.text('8.5%'), findsOneWidget);
+    expect(formulaResult(tester), '8.5%');
   });
 
-  testWidgets('Từ Menu mở Trọng lượng khô tiêu chuẩn và tính chỉ số 39.2 -> 1.373',
+  testWidgets('Trọng lượng khô tiêu chuẩn: chỉ số 39.2 -> 1.373',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const DetApp(showSplash: false));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.text('Trọng lượng khô tiêu chuẩn'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await openFormula(tester, FormulaDefinition.standardDryWeightId);
 
     await tester.enterText(find.byType(TextField).first, '39.2');
     await tester.pump(const Duration(milliseconds: 300));
-
-    expect(find.text('1.373'), findsOneWidget);
+    expect(formulaResult(tester), '1.373');
   });
 
-  testWidgets('Từ Menu mở công thức Tính CVb (%) — 10 mẫu và nhập đủ 10 ô',
+  testWidgets('Mở công thức Tính CVb (%) — 10 mẫu và nhập đủ 10 ô',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const DetApp(showSplash: false));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -350));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.text('Tính CVb (%) — 10 mẫu'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await openFormula(tester, FormulaDefinition.cvbId);
 
     const samples = [
       '100', '102', '98', '101', '99',
@@ -136,25 +149,21 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('1.76%'), findsOneWidget);
-    expect(find.text('Đã nhập: 10 / 10 mẫu'), findsOneWidget);
+    expect(formulaResult(tester), '1.76%');
+    expect(
+      find.text('Đã nhập: 10 / 10 mẫu', skipOffstage: false),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('Từ Menu mở bảng Công nghệ chạy lại lấy bông kết',
+  testWidgets('Mở bảng Công nghệ chạy lại lấy bông kết',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const DetApp(showSplash: false));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.text('Công nghệ chạy lại lấy bông kết'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await openFormula(tester, FormulaDefinition.reworkCottonTableId);
 
     // Không cần lướt ngang (không có SingleChildScrollView cuộn ngang)
     final horizScrolls = tester
@@ -162,8 +171,7 @@ void main() {
         .where((w) => w.scrollDirection == Axis.horizontal);
     expect(horizScrolls, isEmpty);
 
-    // Hiển thị đầy đủ tất cả công thức trên đầu và cả bảng USTER + zent,zen+ vừa màn hình điện thoại
-    expect(find.text('Bảng tra chuẩn'), findsOneWidget);
+    // Cả bảng USTER + zent,zen+ vừa màn hình điện thoại
     expect(find.text('USTER'), findsOneWidget);
     expect(find.text('NSL1'), findsOneWidget);
     expect(find.text('T3'), findsOneWidget);
@@ -183,14 +191,7 @@ void main() {
     expect(rows.last.yarnFactor, '9.7');
     expect(rows.last.standardDryWeight, '0.894');
 
-    await tester.pumpWidget(const DetApp(showSplash: false));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.text('Bảng tra Hiệu số & TL khô chuẩn'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await openFormula(tester, FormulaDefinition.standardYarnTableId);
 
     await tester.enterText(find.byType(TextField).first, '39,2');
     await tester.pump(const Duration(milliseconds: 200));
@@ -210,10 +211,11 @@ void main() {
     await tester.pumpWidget(const DetApp(showSplash: false));
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.text('Danh mục công thức'), findsOneWidget);
-    expect(find.text('Tính hiệu số sợi'), findsOneWidget);
-    expect(find.text('Tính độ ẩm sấy'), findsOneWidget);
-    expect(find.byType(IosBottomDock), findsOneWidget);
+    expect(find.text('Hay dùng'), findsOneWidget);
+    for (final tab in ['Tính', 'Kiểm máy', 'Sổ tay', 'Tốc độ', 'Trang chủ']) {
+      await tapDock(tester, tab);
+      expect(tester.takeException(), isNull, reason: tab);
+    }
   });
 
   testWidgets('Tab Công nghệ mở form Lưu công nghệ mới gọn đẹp có nút Mở Camera chụp',
@@ -226,18 +228,11 @@ void main() {
     await tester.pumpWidget(const DetApp(showSplash: false));
     await tester.pump(const Duration(milliseconds: 250));
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(IosBottomDock),
-        matching: find.text('Công nghệ'),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 250));
-
-    expect(find.text('Lưu CN'), findsOneWidget);
-    await tester.tap(find.text('Lưu CN'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
+    await tapDock(tester, 'Sổ tay');
+    await tester.tap(find.byKey(const ValueKey('notebook_add_button')));
+    await settle(tester);
+    await tester.tap(find.text('Thêm công nghệ'));
+    await settle(tester);
 
     expect(find.text('Lưu công nghệ mới'), findsOneWidget);
     expect(find.text('Mở Camera chụp'), findsOneWidget);
@@ -245,21 +240,14 @@ void main() {
     expect(find.text('Máy ống'), findsOneWidget);
   });
 
-  testWidgets('Từ Menu mở công thức Tính Curoa dẹt và tính với hệ số 25 & 27',
+  testWidgets('Mở công thức Tính Curoa dẹt và tính với hệ số 25 & 27',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const DetApp(showSplash: false));
-    await tester.pump(const Duration(milliseconds: 250));
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.text('Tính Curoa dẹt'));
-    await tester.pump(const Duration(milliseconds: 250));
+    await openFormula(tester, FormulaDefinition.flatPulleyId);
 
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), '15000');
@@ -270,51 +258,73 @@ void main() {
     await tester.tap(find.text('Hệ số 27 (÷ 27)'));
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.text('7.05'), findsOneWidget);
-    expect(find.text('1 số lẻ: 7.1'), findsOneWidget);
+    expect(formulaResult(tester), '7.05');
+    expect(find.text('7.1'), findsOneWidget);
   });
 
-  testWidgets('Từ Menu mở Trọng lượng chênh lệch (%) và tính chỉ số 39.2 với 6 cọc = 8.85',
+  testWidgets('TL chênh lệch: chỉ số 39.2 với 6 cọc = 8.85, kết quả luôn nằm trên đầu',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const DetApp(showSplash: false));
+    await openFormula(tester, FormulaDefinition.weightDeviationId);
+
+    await tester.enterText(find.byType(TextField).at(0), '39.2');
+    await tester.enterText(find.byType(TextField).at(1), '8.85');
     await tester.pump(const Duration(milliseconds: 250));
+    expect(formulaResult(tester), '+0.97%');
+    expect(find.textContaining('TL khô chuẩn 1.373'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Trọng lượng chênh lệch (%)'));
-    await tester.pump(const Duration(milliseconds: 150));
-
-    await tester.tap(find.text('Trọng lượng chênh lệch (%)'));
-    await tester.pump(const Duration(milliseconds: 250));
-
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), '39.2');
-    await tester.pump(const Duration(milliseconds: 150));
-
-    final secondField = find.byType(TextField).at(1);
-    await tester.ensureVisible(secondField);
-    await tester.enterText(secondField, '8.85');
-    await tester.pump(const Duration(milliseconds: 250));
-
-    await tester.drag(find.byType(ListView).first, const Offset(0, -320));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    expect(find.text('+0.97%'), findsOneWidget);
-    expect(find.text('1.373'), findsWidgets);
-
-    // Đổi sang chọn 8 cọc (tối đa 8 cọc)
-    final pill8 = find.byKey(const ValueKey('spindle_pill_8'));
-    await tester.ensureVisible(pill8);
-    await tester.tap(pill8);
-    await tester.pump(const Duration(milliseconds: 200));
+    // Đổi sang 8 cọc (tối đa 8 cọc)
+    await tester.tap(find.byKey(const ValueKey('spindle_pill_8')));
     await tester.enterText(find.byType(TextField).at(1), '11.80');
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+    expect(find.text('Trọng lượng quay 8 cọc 100m'), findsOneWidget);
+    expect(formulaResult(tester), '+0.97%');
+
+    // Cuộn nội dung thì kết quả vẫn còn trên màn hình
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await settle(tester);
+    expect(find.text('+0.97%').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('TL chênh lệch tính theo TL khô chuẩn và Hiệu số sợi lõi',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await openFormula(tester, FormulaDefinition.weightDeviationId);
+
+    Future<void> enter(String key, String value) async {
+      final field = find.byKey(ValueKey(key));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    await tester.tap(find.text('TL khô'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await enter('dev_std_dry_field', '1.373');
+    await tester.enterText(find.byType(TextField).at(1), '8.85');
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(formulaResult(tester), '+0.97%');
+
+    await tester.ensureVisible(find.text('HS sợi lõi'));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('TRỌNG LƯỢNG CHÊNH LỆCH (8 CỌC)'), findsOneWidget);
+    await tester.tap(find.text('HS sợi lõi'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(formulaResult(tester), '--');
+    await enter('dev_core_count_field', '12');
+    await enter('dev_core_denier_field', '40');
+    await enter('dev_core_draft_field', '2.5');
+    await tester.enterText(find.byType(TextField).at(3), '30');
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(formulaResult(tester), '+0.99%');
+    expect(find.textContaining('TL khô chuẩn 4.653'), findsOneWidget);
   });
 
   testWidgets('Tab Ghi chú mở Ghi chú mới có mục đính kèm Chụp ảnh và Thư viện',
@@ -327,17 +337,11 @@ void main() {
     await tester.pumpWidget(const DetApp(showSplash: false));
     await tester.pump(const Duration(milliseconds: 250));
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(IosBottomDock),
-        matching: find.text('Ghi chú'),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 250));
-
-    await tester.tap(find.text('Thêm ghi chú'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
+    await tapDock(tester, 'Sổ tay');
+    await tester.tap(find.text('Ghi chú'));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('notebook_add_button')));
+    await settle(tester);
 
     expect(find.text('Ghi chú mới'), findsOneWidget);
     expect(find.text('Chụp ảnh'), findsOneWidget);
@@ -395,7 +399,7 @@ void main() {
     expect(find.text('1.0×'), findsOneWidget);
   });
 
-  testWidgets('TechnologyScreen mặc định hiển thị dạng danh sách gọn và hỗ trợ sắp xếp Tên A–Z',
+  testWidgets('Sổ tay tìm chung công nghệ và ghi chú, sắp xếp Tên A–Z và đổi dạng xem',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -422,32 +426,43 @@ void main() {
       ),
     ];
 
+    final note = NoteItem(
+      id: 'n1',
+      title: 'Bàn giao ca 2',
+      content: 'Theo dõi máy jc5',
+      createdAt: now,
+      updatedAt: now,
+    );
     await tester.pumpWidget(
       MaterialApp(
-        home: TechnologyScreen(initialItems: items),
+        home: NotebookScreen(initialTechnologies: items, initialNotes: [note]),
       ),
     );
     await tester.pump(const Duration(milliseconds: 200));
-
-    // Mặc định đang ở dạng danh sách hàng ngang (nút chuyển bên phải hiện icon lưới)
-    expect(find.byIcon(Icons.grid_view_rounded), findsOneWidget);
-    expect(find.byType(GridView), findsNothing);
     expect(find.text('jc5'), findsOneWidget);
     expect(find.text('a'), findsOneWidget);
+    expect(find.text('Bàn giao ca 2'), findsOneWidget);
 
-    // Trước khi bật A-Z: jc5 (mới hơn) đứng trên a
-    expect(
-      tester.getTopLeft(find.text('jc5')).dy,
-      lessThan(tester.getTopLeft(find.text('a')).dy),
-    );
-
-    // Bật chip sắp xếp ↕ Tên A–Z -> a đứng trên jc5
-    await tester.tap(find.text('↕ Tên A–Z'));
+    // Một ô tìm cho cả hai loại
+    final search = find.byKey(const ValueKey('notebook_search_field'));
+    await tester.enterText(search, 'bàn giao');
     await tester.pump(const Duration(milliseconds: 200));
-    expect(
-      tester.getTopLeft(find.text('a')).dy,
-      lessThan(tester.getTopLeft(find.text('jc5')).dy),
-    );
+    expect(find.text('jc5'), findsNothing);
+    expect(find.text('Bàn giao ca 2'), findsOneWidget);
+    await tester.enterText(search, '');
+
+    await tester.tap(find.text('Công nghệ'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Bàn giao ca 2'), findsNothing);
+
+    // Dạng danh sách: jc5 (mới hơn) đứng trên a, bật Tên A–Z thì ngược lại
+    await tester.tap(find.byKey(const ValueKey('notebook_view_toggle')));
+    await tester.pump(const Duration(milliseconds: 200));
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('jc5'), lessThan(top('a')));
+    await tester.tap(find.text('Tên A–Z'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(top('a'), lessThan(top('jc5')));
   });
 
   testWidgets('Tab Tốc độ hiển thị trên khung iPhone 390x844 không tràn ngang',
@@ -464,19 +479,7 @@ void main() {
     await tester.pumpWidget(const DetApp(showSplash: false));
     await tester.pump(const Duration(milliseconds: 250));
 
-    // Cuộn xuống cuối Menu để kiểm tra mục Bảng tốc độ và Sao lưu
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Bảng tốc độ'), findsOneWidget);
-    expect(find.text('Sao lưu'), findsOneWidget);
-
-    await tester.tap(
-      find.descendant(
-        of: find.byType(IosBottomDock),
-        matching: find.text('Tốc độ'),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 250));
+    await tapDock(tester, 'Tốc độ');
 
     expect(find.text('Bảng tốc độ'), findsOneWidget);
     expect(find.text('Chọn file Excel (.xlsx)'), findsOneWidget);
@@ -754,11 +757,10 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Hiển thị mặc định kiểu Bảng Excel với tiêu đề cột rõ ràng, vừa khung 390px
-    expect(find.text('Ngày'), findsOneWidget);
-    expect(find.text('Sợi/SC'), findsOneWidget);
+    // Mặc định là dạng bảng với tiêu đề cột rõ ràng, vừa khung 390px
+    expect(find.text('Máy'), findsWidgets);
     expect(find.text('Mã hàng'), findsOneWidget);
-    expect(find.text('Bảng Excel'), findsOneWidget);
+    expect(find.text('Bảng'), findsOneWidget);
 
     // Dòng mới nhất 20/8 phải đứng đầu tiên thay vì 31/7
     expect(find.text('D83CSR-MOI-2008'), findsOneWidget);
@@ -782,11 +784,11 @@ void main() {
     expect(yNewest, lessThan(yMid));
     expect(yMid, lessThan(yOldest));
 
-    // Đổi qua lại giữa Bảng Excel và chế độ Thẻ
+    // Đổi qua lại giữa dạng Bảng và Thẻ
     await tester.tap(find.byKey(const ValueKey('speed_view_toggle')));
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.text('Thẻ'), findsOneWidget);
-    expect(find.text('Sợi/SC'), findsNothing);
+    expect(find.text('Mã hàng'), findsNothing);
   });
 
   testWidgets('SpeedTableScreen lọc Mới nhất/máy giữ 1 dòng mới nhất và xem được lịch sử trong chi tiết',
@@ -1094,7 +1096,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ai_send_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Phát hiện sai lệch cần chỉnh'), findsOneWidget);
+    expect(find.text('Có sai lệch'), findsOneWidget);
     expect(
       find.textContaining('Tăng tốc độ máy lên 1350'),
       findsOneWidget,
@@ -1164,7 +1166,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(sentHeaderKey, 'AQ.WidgetBundledKey');
-    expect(find.text('Thông số KHỚP với mẫu chuẩn'), findsOneWidget);
+    expect(find.text('Khớp'), findsOneWidget);
 
     // Gõ chữ và nhấn phím Enter trên máy tính gửi được ngay
     await tester.tap(find.byKey(const ValueKey('ai_input_field')));
@@ -1176,7 +1178,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kiểm tra nhanh chỉ số 39.2'), findsOneWidget);
-    expect(find.text('Thông số KHỚP với mẫu chuẩn'), findsNWidgets(2));
+    expect(find.text('Khớp'), findsNWidgets(2));
   });
 
   testWidgets('AiChatScreen tự động lưu lịch sử chat, khôi phục lại và chuyển giữa các đoạn chat',
@@ -1261,48 +1263,67 @@ void main() {
     expect(find.text('Hiệu số sợi của chỉ số 39.2 là 14.9.'), findsOneWidget);
   });
 
-  testWidgets('HomeScreen hiển thị bong bóng Chat AI nổi kéo được và chạm 1 lần vào chat ngay',
+  testWidgets('Trang chủ tổng kết máy đã kiểm trong ngày và mở tab Kiểm máy',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
-    AiSettingsStorage.instance.setBundledKeyForTest('AQ.BubbleTestKey');
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final now = DateTime.now();
+    AiChatSession session(String id, String machine, String conclusion, int s) {
+      final messages = [
+        AiChatMessage(
+          id: id,
+          isUser: false,
+          text: 'KẾT LUẬN NHANH: $conclusion',
+          timestamp: now,
+        ),
+      ];
+      return AiChatSession(
+        id: id,
+        title: machine,
+        machineLabel: machine,
+        verdict: AiSessionVerdict.fromAiText(messages.first.text),
+        createdAt: now,
+        updatedAt: DateTime(now.year, now.month, now.day, 0, 0, s),
+        messages: messages,
+      );
+    }
+
     AiSettingsStorage.instance.setMemoryStoreForTest(
       enabled: true,
-      initial: const AiSettings(),
+      initial: const AiSettings(apiKey: 'AIzaHomeTest'),
     );
-    AiChatStorage.instance.setMemoryStoreForTest(enabled: true, initial: []);
+    AiChatStorage.instance.setMemoryStoreForTest(
+      enabled: true,
+      initial: [
+        session('a', 'Máy 5', 'CÓ SAI LỆCH', 1),
+        session('b', 'Máy 5', 'KHỚP', 2), // kiểm lại đã khớp
+        session('c', 'Máy 7', 'CÓ SAI LỆCH', 3),
+        session('d', 'Máy 8', 'CHƯA ĐỦ RÕ ĐỂ ĐỌC', 4),
+      ],
+    );
     addTearDown(() {
-      AiSettingsStorage.instance.setBundledKeyForTest(null);
       AiSettingsStorage.instance.setMemoryStoreForTest(enabled: false);
       AiChatStorage.instance.setMemoryStoreForTest(enabled: false);
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
-    await tester.pump(const Duration(milliseconds: 150));
-
-    final bubbleFinder = find.byKey(const ValueKey('floating_ai_chat_bubble'));
-    expect(bubbleFinder, findsOneWidget);
-
-    // Kéo bong bóng sang trái xem có hít mép gọn gàng không
-    final initialCenter = tester.getCenter(bubbleFinder);
-    expect(initialCenter.dx, greaterThan(300));
-    await tester.timedDrag(
-      bubbleFinder,
-      const Offset(-300, -120),
-      const Duration(milliseconds: 300),
+    final summary = ShiftSummary.of(
+      await AiChatStorage.instance.loadAllSessions(),
+      now,
     );
-    await tester.pump(const Duration(milliseconds: 300));
-    final snappedCenter = tester.getCenter(bubbleFinder);
-    expect(snappedCenter.dx, lessThan(100));
+    expect(
+      (summary.matched, summary.mismatch, summary.unclear),
+      (1, 1, 1),
+    );
+    expect(const ShiftSummary().headline, contains('chưa'));
 
-    // Không cần kéo xuống Menu — chạm trực tiếp bong bóng mở ngay Trợ lý AI
-    await tester.tap(bubbleFinder);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Trợ lý AI'), findsOneWidget);
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await settle(tester);
+    await tapDock(tester, 'Kiểm máy');
+    await settle(tester);
     expect(find.byKey(const ValueKey('ai_input_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('slot_order_photo')), findsOneWidget);
   });
 
   testWidgets('AiChatScreen hỗ trợ gắn Đơn, Màn hình TRÊN & DƯỚI để đối chiếu đồng bộ',
@@ -1375,7 +1396,7 @@ void main() {
     expect(find.text('Đơn'), findsWidgets);
     expect(find.text('Trên'), findsOneWidget);
     expect(find.text('Dưới'), findsOneWidget);
-    expect(find.text('Thông số KHỚP với mẫu chuẩn'), findsOneWidget);
+    expect(find.text('Khớp'), findsOneWidget);
 
     final parts = ((capturedJson?['contents'] as List).first as Map)['parts']
         as List;
@@ -1446,8 +1467,10 @@ void main() {
       AppPreferencesStorage.instance.themeModeNotifier.value,
       ThemeMode.system,
     );
-    await tester.tap(find.byKey(const ValueKey('theme_mode_toggle')));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const ValueKey('settings_button')));
+    await settle(tester);
+    await tester.tap(find.text('Nền Sáng'));
+    await settle(tester);
     expect(
       AppPreferencesStorage.instance.themeModeNotifier.value,
       ThemeMode.light,
@@ -1466,13 +1489,13 @@ void main() {
     expect(find.textContaining('**'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('ai_history_button')));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.textContaining('Chốt ca hôm nay: 1 lượt • 1 Khớp'), findsOneWidget);
     expect(find.text('Máy 5'), findsOneWidget);
     expect(find.text('KHỚP'), findsOneWidget);
   });
 
-  testWidgets('Giao diện Liquid Glass mặc định Arctic Mint và Menu đổi được giữa 4 tông màu không tràn',
+  testWidgets('Giao diện mặc định Xanh Coban và Cài đặt đổi được giữa 4 tông màu không tràn',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -1492,20 +1515,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(AppTheme.currentPalette, AppColorPalette.arcticMint);
-    expect(find.byType(LiquidGlassSurface), findsWidgets);
-    expect(find.byType(BackdropFilter), findsWidgets);
     expect(tester.takeException(), isNull);
 
-    // Mở hộp thoại đổi tông màu Liquid Glass từ Menu
-    await tester.tap(find.byKey(const ValueKey('palette_picker_button')));
+    await tester.tap(find.byKey(const ValueKey('settings_button')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
 
-    expect(find.text('Giao diện Liquid Glass'), findsOneWidget);
-    expect(find.text('Bạc Hà & Lục Lam'), findsOneWidget);
+    expect(find.text('Sao lưu & khôi phục'), findsOneWidget);
+    expect(find.text('Xanh Coban'), findsOneWidget);
     expect(find.text('Ngọc Lục Bảo'), findsOneWidget);
     expect(find.text('Tím Pha Lê'), findsOneWidget);
-    expect(find.text('Hổ Phách & San Hô'), findsOneWidget);
+    expect(find.text('Cam Đất'), findsOneWidget);
 
     await tester.tap(find.text('Ngọc Lục Bảo'));
     await tester.pump();
@@ -1523,7 +1543,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Từ Menu mở công thức Tính hiệu số sợi lõi (12, 40D, bội số 2.5) và tra Bảng 40D/70D',
+  testWidgets('Mở công thức Tính hiệu số sợi lõi (12, 40D, bội số 2.5) và tra Bảng 40D/70D',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -1539,11 +1559,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const DetApp(showSplash: false));
-    await tester.pump(const Duration(milliseconds: 250));
-
-    await tester.tap(find.text('Tính hiệu số sợi lõi'));
-    await tester.pump(const Duration(milliseconds: 250));
+    await openFormula(tester, FormulaDefinition.coreYarnFactorId);
 
     await tester.enterText(
       find.byKey(const ValueKey('core_count_field')),
@@ -1562,7 +1578,7 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -320));
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('50.4'), findsOneWidget);
+    expect(formulaResult(tester), '50.4');
     expect(find.text('4.653'), findsOneWidget);
     expect(find.text('1.8'), findsOneWidget);
     expect(find.text('48.6'), findsOneWidget);
@@ -1591,7 +1607,7 @@ void main() {
     // Trọng lượng lõi đổi sang 70D và Bội số lõi đổi sang 3.50 -> tính lại tự động
     await tester.drag(find.byType(ListView).first, const Offset(0, -320));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('50.8'), findsOneWidget);
+    expect(formulaResult(tester), '50.8');
     expect(find.text('4.697'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -1794,5 +1810,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 120));
     expect(find.text('Nguồn: bang_toc_do_lon.xlsx'), findsOneWidget);
     expect(activeFocus().hasFocus, isTrue);
+  });
+
+  test('SpindleRangeCheck tách dòng so sánh dải cọc của AI', () {
+    final ok = SpindleRangeCheck.tryParse(
+      '- **1–24**: Đơn (`Sau đổi`) = D86CSR10 | Màn hình (Trên) = D86_CSR10 -> Hợp lệ do lách luật',
+    )!;
+    expect((ok.range, ok.order, ok.machine), ('1–24', 'D86CSR10', 'D86_CSR10'));
+    expect(ok.isMatch, isTrue);
+
+    SpindleRangeCheck row(String verdict) => SpindleRangeCheck.tryParse(
+          'Dải cọc 25-60: Đơn = JC50 | Màn hình = JC40 -> $verdict',
+        )!;
+    expect(row('Lệch mã bài').isMatch, isFalse);
+    expect(row('Không khớp').isMatch, isFalse);
+    expect(row('Khớp, không lệch').isMatch, isTrue);
+    expect(row('Ảnh mờ, cần chụp lại').isMatch, isNull);
+    expect(SpindleRangeCheck.tryParse('- Dải cọc 1-30: Khớp'), isNull);
   });
 }

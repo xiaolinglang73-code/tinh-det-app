@@ -281,7 +281,7 @@ class _TechCameraScreenState extends State<TechCameraScreen>
                         Text(
                           'Căn bảng công nghệ vào khung sáng',
                           style: TextStyle(
-                            color: Color(0xFF94A3B8),
+                            color: Color(0xFF8A90AB),
                             fontSize: 11.5,
                           ),
                         ),
@@ -376,7 +376,7 @@ class _TechCameraScreenState extends State<TechCameraScreen>
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: _isCapturing
-                                ? const Color(0xFF38BDF8)
+                                ? const Color(0xFF4C67F5)
                                 : Colors.white,
                           ),
                         ),
@@ -418,7 +418,7 @@ class _TechCameraScreenState extends State<TechCameraScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: Color(0xFF38BDF8)),
+              CircularProgressIndicator(color: Color(0xFF4C67F5)),
               SizedBox(height: 14),
               Text(
                 'Đang kiểm tra quyền & mở Camera...',
@@ -470,7 +470,7 @@ class _TechCameraScreenState extends State<TechCameraScreen>
                     : 'Ứng dụng cần quyền Camera để chụp trực tiếp bảng công nghệ dệt lưu vào máy.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Color(0xFF94A3B8),
+                  color: Color(0xFF8A90AB),
                   fontSize: 13.5,
                   height: 1.45,
                 ),
@@ -514,7 +514,7 @@ class _TechCameraScreenState extends State<TechCameraScreen>
                 ),
                 child: const Icon(
                   Icons.linked_camera_rounded,
-                  color: Color(0xFF38BDF8),
+                  color: Color(0xFF4C67F5),
                   size: 40,
                 ),
               ),
@@ -532,7 +532,7 @@ class _TechCameraScreenState extends State<TechCameraScreen>
                 _noCameraMessage ?? 'Đang chuẩn bị ống kính...',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Color(0xFF94A3B8),
+                  color: Color(0xFF8A90AB),
                   fontSize: 13,
                   height: 1.45,
                 ),

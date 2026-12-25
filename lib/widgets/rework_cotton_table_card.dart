@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
-import 'liquid_glass.dart';
+import 'app_surface.dart';
 
 class _ReworkRowSpec {
   final String channel;
@@ -89,12 +89,11 @@ class ReworkCottonTableCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final reworkAccent = AppTheme.reworkGradient.colors.first;
+    final reworkAccent = AppTheme.primaryBlue;
     final zentAccent = AppTheme.primaryBlue;
 
-    return LiquidGlassSurface(
+    return AppSurface(
       borderRadius: 24,
-      tintColor: reworkAccent,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -365,7 +364,7 @@ class _CompactThreeColumnTable extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: isDark
                                   ? const Color(0xFF253046)
-                                  : const Color(0xFFEEF2F7),
+                                  : const Color(0xFFF2F2F5),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -395,7 +394,7 @@ class _CompactThreeColumnTable extends StatelessWidget {
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: isDark
-                                ? const Color(0xFFE2E8F0)
+                                ? const Color(0xFFF3F4FB)
                                 : const Color(0xFF3A3A3C),
                           ),
                         ),

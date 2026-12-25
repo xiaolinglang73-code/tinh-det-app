@@ -53,7 +53,7 @@ class _ImportSheetPickerModalState extends State<_ImportSheetPickerModal> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return LiquidGlassSheetFrame(
+    return AppSheetFrame(
       borderRadius: 26,
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -116,13 +116,13 @@ class _ImportSheetPickerModalState extends State<_ImportSheetPickerModal> {
                     return Material(
                       color: isDark
                           ? const Color(0xFF21293B)
-                          : const Color(0xFFF8F9FC),
+                          : const Color(0xFFF2F2F5),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                         side: BorderSide(
                           color: isDark
-                              ? const Color(0xFF2E384D)
-                              : const Color(0xFFE3E7F0),
+                              ? const Color(0xFF2C3049)
+                              : const Color(0xFFDFE0E8),
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -137,7 +137,7 @@ class _ImportSheetPickerModalState extends State<_ImportSheetPickerModal> {
                             }
                           });
                         },
-                        activeColor: AppTheme.speedGradient.colors.first,
+                        activeColor: AppTheme.primaryBlue,
                         title: Row(
                           children: [
                             Flexible(
@@ -268,7 +268,7 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
       if (entry.note.isNotEmpty) (label: 'Ghi chú', value: entry.note),
     ];
 
-    return LiquidGlassSheetFrame(
+    return AppSheetFrame(
       borderRadius: 26,
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -364,8 +364,8 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: isDark
-                              ? const Color(0xFF232B3D)
-                              : const Color(0xFFF5F7FB),
+                              ? const Color(0xFF171A2C)
+                              : const Color(0xFFF2F2F5),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
@@ -424,11 +424,11 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
                     icon: const Icon(
                       Icons.delete_outline_rounded,
                       size: 17,
-                      color: Color(0xFFD65A5A),
+                      color: Color(0xFFD6402F),
                     ),
                     label: const Text(
                       'Xóa',
-                      style: TextStyle(color: Color(0xFFD65A5A)),
+                      style: TextStyle(color: Color(0xFFD6402F)),
                     ),
                   ),
                 ],
@@ -454,8 +454,8 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? const Color(0xFF21293A)
-                          : const Color(0xFFF6F8FC),
+                          ? const Color(0xFF171A2C)
+                          : const Color(0xFFF2F2F5),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
@@ -486,7 +486,7 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontFeatures: const [FontFeature.tabularFigures()],
-                            color: AppTheme.speedGradient.colors.first,
+                            color: AppTheme.primaryBlue,
                           ),
                         ),
                       ],
@@ -598,7 +598,7 @@ class _SpeedEntryFormModalState extends State<_SpeedEntryFormModal> {
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
-      child: LiquidGlassSheetFrame(
+      child: AppSheetFrame(
         borderRadius: 26,
         child: ConstrainedBox(
           constraints: BoxConstraints(

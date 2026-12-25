@@ -566,7 +566,7 @@ class _ZoomablePhotoGalleryState extends State<ZoomablePhotoGallery> {
                         : 'Chụm 2 ngón hoặc chạm đúp vào góc cần xem rõ',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: Color(0xFF94A3B8),
+                      color: Color(0xFF8A90AB),
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                     ),
@@ -597,7 +597,7 @@ class _ZoomablePhotoGalleryState extends State<ZoomablePhotoGallery> {
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _isZoomed
-                                  ? const Color(0xFF38BDF8)
+                                  ? const Color(0xFF4C67F5)
                                   : const Color.fromRGBO(255, 255, 255, 0.14),
                             ),
                           ),

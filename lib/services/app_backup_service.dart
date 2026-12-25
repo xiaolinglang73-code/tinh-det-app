@@ -353,13 +353,10 @@ class AppBackupService {
       nextNotes = noteMap.values.toList();
 
       final curSpeed = await SpeedStorage.instance.loadDataset();
-      final speedMap = <String, SpeedEntry>{
-        for (final e in curSpeed.entries) e.id: e,
-      };
-      for (final e in preview.speedDataset.entries) {
-        speedMap[e.id] = e;
-      }
-      final mergedEntries = speedMap.values.toList();
+      final mergedEntries = SpeedEntry.merge(
+        curSpeed.entries,
+        preview.speedDataset.entries,
+      );
       final sheetMap = <String, SpeedSheetSummary>{
         for (final s in curSpeed.sheets) s.name: s,
         for (final s in preview.speedDataset.sheets) s.name: s,

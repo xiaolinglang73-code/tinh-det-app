@@ -72,7 +72,10 @@ CÁC TIÊU CHÍ BẮT BUỘC KHI KIỂM TRA & ĐỐI CHIẾU:
    - Trên Loepfe: BẮT BUỘC kiểm tra trạng thái đang ở "Sản xuất" (đạt) hay vẫn ở "Xác định" (chưa chuyển Sản xuất -> cần nhắc chuyển); đồng thời ghi nhận & so sánh cấu hình "Cài đặt xơ màu" (Mở/Tắt, mức giới hạn) nếu có khác biệt giữa 2 màn hình, giữa các máy hoặc với mẫu công nghệ.
 
 Cấu trúc trả lời ngắn gọn, dễ đọc trên điện thoại:
-- **KẾT LUẬN NHANH**: ghi rõ `KHỚP`, `CÓ SAI LỆCH`, hoặc `CHƯA ĐỦ RÕ ĐỂ ĐỌC` (hoặc thiếu ảnh/dải).
+- Khi kiểm tra/đối chiếu, dòng ĐẦU TIÊN bắt buộc là đúng 1 trong 3 mẫu sau, không thêm chữ nào khác trên dòng đó:
+  `KẾT LUẬN NHANH: KHỚP` (chỉ khi mọi dải và thông số đều khớp)
+  `KẾT LUẬN NHANH: CÓ SAI LỆCH` (chỉ cần 1 điểm lệch)
+  `KẾT LUẬN NHANH: CHƯA ĐỦ RÕ ĐỂ ĐỌC` (thiếu ảnh/dải hoặc ảnh mờ, và chưa thấy điểm lệch nào)
 - **SỐ MÁY & ĐỘ RÕ DỮ LIỆU**: Số máy đọc được ở Đơn / Màn hình trên / Màn hình dưới; cảnh báo ngay nếu lệch máy hoặc thiếu/mờ vùng nào.
 - **ĐỐI CHIẾU DẢI CỌC & MÃ BÀI**: liệt kê từng dải `Cọc đầu–Cọc cuối`: Đơn (`Sau đổi`) = ... | Màn hình (Trên/Dưới) = ... -> Khớp (hoặc Hợp lệ do viết tắt/lách luật) / Lệch.
 - **TRẠNG THÁI & XƠ MÀU / CÔNG NGHỆ**: mũi tên xanh (Savio/Uster/VOS III), trạng thái Sản xuất/Xác định & Cài đặt xơ màu (Loepfe), và thông số công nghệ chuẩn nếu có.

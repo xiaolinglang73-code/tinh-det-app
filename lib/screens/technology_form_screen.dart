@@ -219,10 +219,10 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final totalImages = _retainedFileNames.length + _newImagePaths.length;
-    final cardBg = isDark ? const Color(0xFF1A2232) : Colors.white;
+    final cardBg = isDark ? AppTheme.night : AppTheme.paper;
     final borderColor = isDark
-        ? const Color(0xFF283246)
-        : const Color(0xFFE3E7F0);
+        ? const Color(0xFF2C3049)
+        : const Color(0xFFDFE0E8);
     final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 40;
 
     return AdaptivePhoneFrame(
@@ -271,15 +271,6 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                       color: cardBg,
                       borderRadius: BorderRadius.circular(22),
                       border: Border.all(color: borderColor),
-                      boxShadow: isDark
-                          ? null
-                          : const [
-                              BoxShadow(
-                                color: Color.fromRGBO(15, 23, 42, 0.04),
-                                blurRadius: 16,
-                                offset: Offset(0, 5),
-                              ),
-                            ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,7 +318,7 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                                     ? AppTheme.violetAccent.withAlpha(32)
                                     : (isDark
                                         ? const Color(0xFF1E293B)
-                                        : const Color(0xFFF1F5F9)),
+                                        : const Color(0xFFF2F2F5)),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
@@ -449,15 +440,6 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                       color: cardBg,
                       borderRadius: BorderRadius.circular(22),
                       border: Border.all(color: borderColor),
-                      boxShadow: isDark
-                          ? null
-                          : const [
-                              BoxShadow(
-                                color: Color.fromRGBO(15, 23, 42, 0.04),
-                                blurRadius: 16,
-                                offset: Offset(0, 5),
-                              ),
-                            ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,23 +578,14 @@ class _CompactMediaTrigger extends StatelessWidget {
         gradient: isPrimary ? AppTheme.techGradient : null,
         color: isPrimary
             ? null
-            : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+            : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF2F2F5)),
         borderRadius: BorderRadius.circular(16),
         border: isPrimary
             ? null
             : Border.all(
                 color:
-                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    isDark ? const Color(0xFF0E1230) : const Color(0xFFF3F4FB),
               ),
-        boxShadow: isPrimary
-            ? const [
-                BoxShadow(
-                  color: Color.fromRGBO(139, 92, 246, 0.28),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
-                ),
-              ]
-            : null,
       ),
       child: Material(
         color: Colors.transparent,
@@ -657,8 +630,8 @@ class _CompactMediaTrigger extends StatelessWidget {
                     color: isPrimary
                         ? const Color(0xFFF3E8FF)
                         : (isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B)),
+                            ? const Color(0xFF8A90AB)
+                            : const Color(0xFF565B74)),
                   ),
                 ),
               ],
@@ -696,14 +669,14 @@ class _MiniAddPhotoTile extends StatelessWidget {
           gradient: isAccent ? AppTheme.techGradient : null,
           color: isAccent
               ? null
-              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF2F2F5)),
           borderRadius: BorderRadius.circular(16),
           border: isAccent
               ? null
               : Border.all(
                   color: isDark
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFE2E8F0),
+                      ? const Color(0xFF0E1230)
+                      : const Color(0xFFF3F4FB),
                 ),
         ),
         child: Column(
@@ -728,8 +701,8 @@ class _MiniAddPhotoTile extends StatelessWidget {
                 color: isAccent
                     ? Colors.white
                     : (isDark
-                        ? const Color(0xFFE2E8F0)
-                        : const Color(0xFF334155)),
+                        ? const Color(0xFFF3F4FB)
+                        : const Color(0xFF0E1230)),
               ),
             ),
           ],

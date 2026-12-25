@@ -1,757 +1,506 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/ai_chat_message.dart';
+import '../models/calculation_history.dart';
 import '../models/formula_definition.dart';
 import '../services/app_preferences_storage.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_logo.dart';
-import '../widgets/liquid_glass.dart';
+import '../widgets/app_surface.dart';
 
+/// Kết quả kiểm máy trong ngày, mỗi máy tính theo lần kiểm mới nhất.
+class ShiftSummary {
+  final int matched;
+  final int mismatch;
+  final int unclear;
+
+  const ShiftSummary({
+    this.matched = 0,
+    this.mismatch = 0,
+    this.unclear = 0,
+  });
+
+  int get total => matched + mismatch + unclear;
+
+  factory ShiftSummary.of(List<AiChatSession> sessions, DateTime day) {
+    final today = sessions
+        .where(
+          (s) =>
+              s.verdict != AiSessionVerdict.info &&
+              s.updatedAt.year == day.year &&
+              s.updatedAt.month == day.month &&
+              s.updatedAt.day == day.day,
+        )
+        .toList()
+      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+    final latest = <String, AiSessionVerdict>{
+      for (final s in today) s.machineLabel ?? s.id: s.verdict,
+    };
+    int count(AiSessionVerdict v) => latest.values.where((e) => e == v).length;
+    return ShiftSummary(
+      matched: count(AiSessionVerdict.matched),
+      mismatch: count(AiSessionVerdict.mismatch),
+      unclear: count(AiSessionVerdict.unclear),
+    );
+  }
+
+  String get headline {
+    if (total == 0) return 'Hôm nay chưa\nkiểm máy nào';
+    if (mismatch > 0) return 'Hôm nay còn\n$mismatch máy lệch cần chỉnh';
+    if (unclear > 0) return 'Hôm nay còn\n$unclear máy cần chụp lại';
+    return 'Hôm nay\nmáy nào cũng khớp';
+  }
+}
+
+/// Trang chủ: tình hình kiểm máy trong ngày, công thức hay dùng, phép tính gần nhất.
 class MenuScreen extends StatelessWidget {
-  final int technologyCount;
-  final int noteCount;
-  final int speedCount;
+  final List<AiChatSession> sessions;
+  final List<CalculationHistoryItem> history;
   final ValueChanged<String> onSelectFormula;
-  final VoidCallback onOpenFormulas;
-  final VoidCallback onOpenTechnologies;
-  final VoidCallback onQuickCaptureTech;
-  final VoidCallback onOpenNotes;
-  final VoidCallback? onOpenSpeedTable;
+  final VoidCallback onOpenAllFormulas;
+  final VoidCallback onOpenAi;
+  final VoidCallback onSearchSpeed;
   final VoidCallback? onOpenBackup;
 
   const MenuScreen({
     super.key,
-    required this.technologyCount,
-    required this.noteCount,
-    this.speedCount = 0,
+    this.sessions = const [],
+    this.history = const [],
     required this.onSelectFormula,
-    required this.onOpenFormulas,
-    required this.onOpenTechnologies,
-    required this.onQuickCaptureTech,
-    required this.onOpenNotes,
-    this.onOpenSpeedTable,
+    required this.onOpenAllFormulas,
+    required this.onOpenAi,
+    required this.onSearchSpeed,
     this.onOpenBackup,
   });
 
-  void _openPalettePicker(BuildContext context) {
+  /// 4 công thức được lưu lịch sử nhiều nhất, thiếu thì bù bằng bộ mặc định.
+  List<FormulaDefinition> get _frequent {
+    const defaults = [
+      FormulaDefinition.weightDeviationId,
+      FormulaDefinition.yarnFactorId,
+      FormulaDefinition.dryingMoistureId,
+      FormulaDefinition.flatPulleyId,
+    ];
+    final counts = <String, int>{};
+    for (final item in history) {
+      final id = FormulaDefinition.idForHistoryTitle(item.formulaTitle);
+      if (id != null) counts[id] = (counts[id] ?? 0) + 1;
+    }
+    final byUse = counts.keys.toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    final ids = <String>{...byUse, ...defaults}.take(4);
+    return [
+      for (final id in ids)
+        FormulaDefinition.catalog.firstWhere((f) => f.id == id),
+    ];
+  }
+
+  void _openSettings(BuildContext context) {
     HapticFeedback.selectionClick();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const _PalettePickerSheet(),
+      builder: (_) => _SettingsSheet(onOpenBackup: onOpenBackup),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final formulas = FormulaDefinition.catalog;
-    final spec = AppTheme.spec;
-    final primaryAccent = isDark ? spec.primaryDark : spec.primary;
+    final summary = ShiftSummary.of(sessions, DateTime.now());
+    final last = history.isEmpty ? null : history.first;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: CustomScrollView(
-        slivers: [
-          // Header kính iOS 26 & Dải Control Center tổng quan
-          SliverToBoxAdapter(
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const AppLogo(size: 40, showShadow: false),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'YIDOAN',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: isDark
-                                      ? AppTheme.iosLabelDark
-                                      : AppTheme.iosLabelLight,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.5,
-                                  height: 1.06,
-                                ),
-                              ),
-                              Text(
-                                'Sổ tay KCS & Công nghệ Dệt',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Nút chọn bảng màu iOS
-                        _HeaderGlassIconButton(
-                          key: const ValueKey('palette_picker_button'),
-                          tooltip: 'Đổi màu giao diện iOS',
-                          icon: Icons.palette_rounded,
-                          tintColor: primaryAccent,
-                          onTap: () => _openPalettePicker(context),
-                        ),
-                        const SizedBox(width: 6),
-                        // Nút đổi nhanh nền Sáng / Tối / Tự động
-                        ValueListenableBuilder<ThemeMode>(
-                          valueListenable:
-                              AppPreferencesStorage.instance.themeModeNotifier,
-                          builder: (context, mode, _) {
-                            final icon = switch (mode) {
-                              ThemeMode.light => Icons.light_mode_rounded,
-                              ThemeMode.dark => Icons.dark_mode_rounded,
-                              ThemeMode.system =>
-                                Icons.brightness_auto_rounded,
-                            };
-                            final tip = switch (mode) {
-                              ThemeMode.light => 'Nền Sáng (chạm để đổi)',
-                              ThemeMode.dark => 'Nền Tối (chạm để đổi)',
-                              ThemeMode.system => 'Theo hệ thống (chạm để đổi)',
-                            };
-                            return _HeaderGlassIconButton(
-                              key: const ValueKey('theme_mode_toggle'),
-                              tooltip: tip,
-                              icon: icon,
-                              tintColor: primaryAccent,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                AppPreferencesStorage.instance.cycleThemeMode();
-                              },
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 6),
-                        // Nút chụp nhanh CN ánh kính nổi bật chuẩn iOS
-                        LiquidGlassPressable(
-                          onTap: onQuickCaptureTech,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 8.5,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: spec.brandGradient,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: const Color.fromRGBO(255, 255, 255, 0.34),
-                                width: 0.85,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: spec.primary.withValues(alpha: 0.28),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.camera_alt_rounded,
-                                  color: Colors.white,
-                                  size: 15.5,
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Chụp',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 15),
-
-                    // Control Center Glass Strip: Kính mờ thực thụ + màu nhận diện Apple rõ nét
-                    LiquidGlassSurface(
-                      enableBlur: true,
-                      borderRadius: 24,
-                      tintColor: spec.primary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 11,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _ControlCenterStatCell(
-                              label: 'Công thức',
-                              value: '${formulas.length}',
-                              icon: Icons.calculate_rounded,
-                              accent: spec.primary,
-                              onTap: onOpenFormulas,
-                            ),
-                          ),
-                          if (onOpenSpeedTable != null) ...[
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: _ControlCenterStatCell(
-                                label: 'Tốc độ',
-                                value: '$speedCount',
-                                icon: Icons.speed_rounded,
-                                accent: spec.accentTeal,
-                                onTap: onOpenSpeedTable!,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: _ControlCenterStatCell(
-                              label: 'Công nghệ',
-                              value: '$technologyCount',
-                              icon: Icons.photo_camera_back_rounded,
-                              accent: spec.indigoDeep,
-                              onTap: onOpenTechnologies,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: _ControlCenterStatCell(
-                              label: 'Ghi chú',
-                              value: '$noteCount',
-                              icon: Icons.sticky_note_2_rounded,
-                              accent: spec.orangeAccent,
-                              onTap: onOpenNotes,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            _HomeHeader(
+              headline: summary.headline,
+              onSettings: () => _openSettings(context),
+              onSearch: onSearchSpeed,
             ),
-          ),
-
-          // Mục 1: Danh mục công thức (Apple Shortcuts / iOS 26 Bento Glass Grid 2 cột)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
-            sliver: SliverToBoxAdapter(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Danh mục công thức',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: onOpenFormulas,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: primaryAccent.withValues(
-                          alpha: isDark ? 0.16 : 0.10,
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Xem tất cả',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 15,
-                            color: colorScheme.primary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverGrid(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final formula = formulas[index];
-                  return _IosGlassBentoTile(
-                    formula: formula,
-                    isDark: isDark,
-                    onTap: () => onSelectFormula(formula.id),
-                  );
-                },
-                childCount: formulas.length,
-              ),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                mainAxisExtent: 114,
-              ),
-            ),
-          ),
-
-          // Mục 2: Lưu trữ & Tra cứu nhanh (Apple Liquid Glass Modules)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
-            sliver: SliverToBoxAdapter(
-              child: Text(
-                'Lưu trữ & Tra cứu nhanh',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
-                ),
-              ),
-            ),
-          ),
-
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
-            sliver: SliverToBoxAdapter(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _SectionTitle(
+                    title: 'Đã kiểm hôm nay',
+                    trailing: Text(
+                      '${summary.total} máy',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
                   Row(
                     children: [
-                      Expanded(
-                        child: _GlassUtilityTile(
-                          title: 'Công nghệ ảnh',
-                          subtitle: 'Chụp & tìm theo tên CN',
-                          badgeText: '$technologyCount mục',
-                          icon: Icons.photo_camera_back_rounded,
-                          gradient: spec.techGradient,
-                          onTap: onOpenTechnologies,
-                        ),
+                      _VerdictStat(
+                        count: summary.matched,
+                        label: 'Khớp',
+                        icon: Icons.check_rounded,
+                        tone: AppTone.ok(isDark),
+                        onTap: onOpenAi,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _GlassUtilityTile(
-                          title: 'Ghi chú',
-                          subtitle: 'Thông số máy & ca làm',
-                          badgeText: '$noteCount mục',
-                          icon: Icons.edit_note_rounded,
-                          gradient: spec.noteGradient,
-                          onTap: onOpenNotes,
-                        ),
+                      const SizedBox(width: 8),
+                      _VerdictStat(
+                        count: summary.mismatch,
+                        label: 'Có lệch',
+                        icon: Icons.close_rounded,
+                        tone: AppTone.bad(isDark),
+                        onTap: onOpenAi,
+                      ),
+                      const SizedBox(width: 8),
+                      _VerdictStat(
+                        count: summary.unclear,
+                        label: 'Chưa rõ',
+                        icon: Icons.priority_high_rounded,
+                        tone: AppTone.warn(isDark),
+                        onTap: onOpenAi,
                       ),
                     ],
                   ),
-                  if (onOpenSpeedTable != null || onOpenBackup != null) ...[
-                    const SizedBox(height: 10),
+                  const SizedBox(height: 14),
+                  _SectionTitle(
+                    title: 'Hay dùng',
+                    trailing: TextButton(
+                      onPressed: onOpenAllFormulas,
+                      child: Text(
+                        '${FormulaDefinition.catalog.length} công thức',
+                      ),
+                    ),
+                  ),
+                  for (var i = 0; i < 4; i += 2) ...[
+                    if (i > 0) const SizedBox(height: 8),
                     Row(
                       children: [
-                        if (onOpenSpeedTable != null)
-                          Expanded(
-                            child: _GlassUtilityTile(
-                              title: 'Bảng tốc độ',
-                              subtitle: 'Nhập Excel • Lọc & tìm',
-                              badgeText: speedCount > 0
-                                  ? '$speedCount mã'
-                                  : 'Mở bảng',
-                              icon: Icons.speed_rounded,
-                              gradient: spec.speedGradient,
-                              onTap: onOpenSpeedTable!,
-                            ),
-                          ),
-                        if (onOpenSpeedTable != null && onOpenBackup != null)
-                          const SizedBox(width: 10),
-                        if (onOpenBackup != null)
-                          Expanded(
-                            child: _GlassUtilityTile(
-                              title: 'Sao lưu',
-                              subtitle: 'Xuất & khôi phục .zip',
-                              badgeText: 'An toàn',
-                              icon: Icons.cloud_sync_rounded,
-                              gradient: spec.dryWeightGradient,
-                              onTap: onOpenBackup!,
-                            ),
-                          ),
+                        _FormulaTile(
+                          formula: _frequent[i],
+                          onTap: onSelectFormula,
+                        ),
+                        const SizedBox(width: 8),
+                        _FormulaTile(
+                          formula: _frequent[i + 1],
+                          onTap: onSelectFormula,
+                        ),
                       ],
+                    ),
+                  ],
+                  if (last != null) ...[
+                    const SizedBox(height: 20),
+                    const Divider(height: 1),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Phép tính vừa lưu',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(last.inputSummary, style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 4),
+                    Text(
+                      last.resultSummary,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: AppTheme.primaryOf(isDark),
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ],
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeHeader extends StatelessWidget {
+  final String headline;
+  final VoidCallback onSettings;
+  final VoidCallback onSearch;
+
+  const _HomeHeader({
+    required this.headline,
+    required this.onSettings,
+    required this.onSearch,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: AppTheme.spec.primary,
+      child: CustomPaint(
+        painter: const YarnPainter(),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'YIDOAN',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('settings_button'),
+                      tooltip: 'Cài đặt và sao lưu',
+                      onPressed: onSettings,
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size.square(44),
+                        backgroundColor: AppTheme.ink.withValues(alpha: 0.38),
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.settings_outlined, size: 21),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  headline,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 30,
+                    height: 1.14,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppPressable(
+                  onTap: onSearch,
+                  child: Container(
+                    key: const ValueKey('home_search'),
+                    height: 50,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(25),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.search_rounded,
+                          size: 21,
+                          color: AppTheme.iosSecondaryLabelLight,
+                        ),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Tìm mã hàng, số máy',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppTheme.iosSecondaryLabelLight,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Các vòng sợi quấn trên ống, một sợi vàng vắt chéo.
+class YarnPainter extends CustomPainter {
+  const YarnPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.clipRect(Offset.zero & size);
+    final sx = size.width / 390;
+    final sy = size.height / 250;
+    final strand = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7
+      ..color = const Color(0x21FFFFFF);
+    for (var i = 0; i < 20; i++) {
+      final x = i * 22.0;
+      canvas.drawPath(
+        Path()
+          ..moveTo((x - 40) * sx, 250 * sy)
+          ..cubicTo(
+            (x + 20) * sx,
+            170 * sy,
+            (x + 60) * sx,
+            90 * sy,
+            (x + 150) * sx,
+            -10 * sy,
+          ),
+        strand,
+      );
+    }
+    canvas.drawPath(
+      Path()
+        ..moveTo(262 * sx, -10 * sy)
+        ..cubicTo(285 * sx, 60 * sy, 318 * sx, 130 * sy, 400 * sx, 186 * sy),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6
+        ..color = AppTheme.thread,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant YarnPainter oldDelegate) => false;
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String title;
+  final Widget trailing;
+
+  const _SectionTitle({required this.title, required this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+          ),
+          trailing,
         ],
       ),
     );
   }
 }
 
-class _HeaderGlassIconButton extends StatelessWidget {
-  final String tooltip;
-  final IconData icon;
-  final Color tintColor;
-  final VoidCallback onTap;
-
-  const _HeaderGlassIconButton({
-    super.key,
-    required this.tooltip,
-    required this.icon,
-    required this.tintColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Tooltip(
-      message: tooltip,
-      child: LiquidGlassPressable(
-        pressedScale: 0.92,
-        enableHaptic: false,
-        onTap: onTap,
-        child: LiquidGlassSurface(
-          enableBlur: false,
-          borderRadius: 18,
-          tintColor: tintColor,
-          boxShadow: const [],
-          padding: const EdgeInsets.all(8.5),
-          child: Icon(
-            icon,
-            size: 18,
-            color: isDark ? Colors.white : tintColor,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ControlCenterStatCell extends StatelessWidget {
+class _VerdictStat extends StatelessWidget {
+  final int count;
   final String label;
-  final String value;
   final IconData icon;
-  final Color accent;
+  final AppTone tone;
   final VoidCallback onTap;
 
-  const _ControlCenterStatCell({
+  const _VerdictStat({
+    required this.count,
     required this.label,
-    required this.value,
     required this.icon,
-    required this.accent,
+    required this.tone,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final displayAccent = isDark
-        ? Color.lerp(accent, Colors.white, 0.25)!
-        : accent;
-
-    return LiquidGlassPressable(
-      pressedScale: 0.95,
-      enableHaptic: false,
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
-        decoration: BoxDecoration(
-          color: displayAccent.withValues(alpha: isDark ? 0.14 : 0.08),
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(
-            color: displayAccent.withValues(alpha: isDark ? 0.22 : 0.16),
-            width: 0.7,
+    return Expanded(
+      child: AppPressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: tone.bg,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '$count',
+                      style: TextStyle(
+                        color: tone.fg,
+                        fontSize: 28,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  Icon(icon, size: 21, color: tone.fg),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  color: tone.fg,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 13.5, color: displayAccent),
-                const SizedBox(width: 3),
-                Flexible(
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? Colors.white : AppTheme.iosLabelLight,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: displayAccent,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
 }
 
-class _IosGlassBentoTile extends StatelessWidget {
+class _FormulaTile extends StatelessWidget {
   final FormulaDefinition formula;
-  final bool isDark;
-  final VoidCallback onTap;
+  final ValueChanged<String> onTap;
 
-  const _IosGlassBentoTile({
-    required this.formula,
-    required this.isDark,
-    required this.onTap,
-  });
+  const _FormulaTile({required this.formula, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final gradient = formula.activeGradient;
-    final accent = gradient.colors.first;
-
-    return LiquidGlassPressable(
-      onTap: onTap,
-      child: LiquidGlassSurface(
-        borderRadius: 22,
-        tintColor: accent,
-        lightOpacity: 0.70,
-        darkOpacity: 0.66,
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Biểu tượng Apple iOS chuẩn squircle với ánh sáng đỉnh
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                gradient: gradient,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: const Color.fromRGBO(255, 255, 255, 0.34),
-                  width: 0.8,
+    final theme = Theme.of(context);
+    return Expanded(
+      child: AppPressable(
+        onTap: () => onTap(formula.id),
+        child: AppSurface(
+          filled: true,
+          borderRadius: 16,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                formula.shortTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: accent.withValues(alpha: isDark ? 0.32 : 0.24),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
               ),
-              child: Icon(formula.icon, color: Colors.white, size: 18),
-            ),
-            const Spacer(),
-            Text(
-              formula.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.25,
-                height: 1.2,
+              const SizedBox(height: 2),
+              Text(
+                formula.tagline,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall,
               ),
-            ),
-            const SizedBox(height: 2.5),
-            Text(
-              formula.shortFormula,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 11,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _GlassUtilityTile extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final String badgeText;
-  final IconData icon;
-  final LinearGradient gradient;
-  final VoidCallback onTap;
+class _SettingsSheet extends StatelessWidget {
+  final VoidCallback? onOpenBackup;
 
-  const _GlassUtilityTile({
-    required this.title,
-    required this.subtitle,
-    required this.badgeText,
-    required this.icon,
-    required this.gradient,
-    required this.onTap,
-  });
+  const _SettingsSheet({this.onOpenBackup});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final rawAccent = gradient.colors.first;
-    final displayAccent = isDark
-        ? Color.lerp(rawAccent, Colors.white, 0.25)!
-        : rawAccent;
-
-    return LiquidGlassPressable(
-      onTap: onTap,
-      child: LiquidGlassSurface(
-        enableBlur: false,
-        borderRadius: 22,
-        tintColor: rawAccent,
-        lightOpacity: 0.72,
-        darkOpacity: 0.66,
-        child: Stack(
-          children: [
-            // Dải hắt màu nhẹ ở góc đáy tạo chiều sâu kính màu iOS
-            Positioned(
-              right: -18,
-              bottom: -18,
-              child: IgnorePointer(
-                child: Container(
-                  width: 82,
-                  height: 82,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        rawAccent.withValues(alpha: isDark ? 0.22 : 0.14),
-                        rawAccent.withValues(alpha: 0.0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          gradient: gradient,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: const Color.fromRGBO(255, 255, 255, 0.34),
-                            width: 0.8,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: rawAccent.withValues(alpha: 0.25),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: Icon(icon, color: Colors.white, size: 18),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: displayAccent.withValues(
-                              alpha: isDark ? 0.20 : 0.11,
-                            ),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            badgeText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: displayAccent,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 11.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PalettePickerSheet extends StatelessWidget {
-  const _PalettePickerSheet();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return ValueListenableBuilder<AppColorPalette>(
       valueListenable: AppPreferencesStorage.instance.paletteNotifier,
@@ -763,7 +512,7 @@ class _PalettePickerSheet extends StatelessWidget {
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.85,
               ),
-              child: LiquidGlassSheetFrame(
+              child: AppSheetFrame(
                 borderRadius: 28,
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
                 child: SingleChildScrollView(
@@ -782,40 +531,7 @@ class _PalettePickerSheet extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(9),
-                            decoration: BoxDecoration(
-                              gradient: AppTheme.brandGradient,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.palette_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 11),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Giao diện Liquid Glass',
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  'Bảng màu chuẩn Apple iOS & chế độ Sáng/Tối',
-                                  style: theme.textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                      Text('Cài đặt', style: theme.textTheme.headlineSmall),
                       const SizedBox(height: 14),
                       Row(
                         children: [
@@ -845,127 +561,42 @@ class _PalettePickerSheet extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      Text(
-                        'Màu hệ thống iOS',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      Text('Màu chủ đạo', style: theme.textTheme.titleSmall),
                       const SizedBox(height: 9),
-                      ...AppColorPalette.values.map((palette) {
-                        final spec = AppTheme.specFor(palette);
-                        final selected = palette == activePalette;
-                        final accent = isDark ? spec.primaryDark : spec.primary;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: LiquidGlassPressable(
-                            onTap: () {
-                              AppPreferencesStorage.instance.setPalette(
-                                palette,
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 11,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(17),
-                                color: selected
-                                    ? accent.withValues(
-                                        alpha: isDark ? 0.20 : 0.10,
-                                      )
-                                    : (isDark
-                                          ? const Color.fromRGBO(
-                                              255,
-                                              255,
-                                              255,
-                                              0.05,
-                                            )
-                                          : const Color.fromRGBO(
-                                              255,
-                                              255,
-                                              255,
-                                              0.65,
-                                            )),
-                                border: Border.all(
-                                  color: selected
-                                      ? accent
-                                      : (isDark
-                                            ? const Color.fromRGBO(
-                                                255,
-                                                255,
-                                                255,
-                                                0.10,
-                                              )
-                                            : const Color.fromRGBO(
-                                                255,
-                                                255,
-                                                255,
-                                                0.90,
-                                              )),
-                                  width: selected ? 1.5 : 0.85,
+                      for (final palette in AppColorPalette.values)
+                        _PaletteRow(
+                          palette: palette,
+                          selected: palette == activePalette,
+                        ),
+                      if (onOpenBackup != null) ...[
+                        const SizedBox(height: 8),
+                        Text('Dữ liệu', style: theme.textTheme.titleSmall),
+                        const SizedBox(height: 9),
+                        AppPressable(
+                          onTap: () {
+                            Navigator.pop(context);
+                            onOpenBackup!();
+                          },
+                          child: AppSurface(
+                            filled: true,
+                            borderRadius: 16,
+                            padding: const EdgeInsets.all(14),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.save_alt_rounded, size: 22),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'Sao lưu & khôi phục',
+                                    style: theme.textTheme.titleSmall,
+                                  ),
                                 ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      gradient: spec.heroGradient,
-                                      borderRadius: BorderRadius.circular(11),
-                                      border: Border.all(
-                                        color: const Color.fromRGBO(
-                                          255,
-                                          255,
-                                          255,
-                                          0.40,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      palette.icon,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          palette.displayName,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 1),
-                                        Text(
-                                          palette.subtitle,
-                                          style: theme.textTheme.bodySmall,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Icon(
-                                    selected
-                                        ? Icons.check_circle_rounded
-                                        : Icons.radio_button_unchecked_rounded,
-                                    color: selected
-                                        ? accent
-                                        : theme.colorScheme.onSurfaceVariant,
-                                    size: 21,
-                                  ),
-                                ],
-                              ),
+                                const Icon(Icons.chevron_right_rounded),
+                              ],
                             ),
                           ),
-                        );
-                      }),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1002,50 +633,74 @@ class _ModeChoiceChip extends StatelessWidget {
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 9),
+          padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
-            gradient: selected ? AppTheme.brandGradient : null,
-            color: selected
-                ? null
-                : (isDark
-                      ? const Color.fromRGBO(255, 255, 255, 0.08)
-                      : const Color.fromRGBO(255, 255, 255, 0.72)),
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(
-              color: selected
-                  ? const Color.fromRGBO(255, 255, 255, 0.36)
-                  : (isDark
-                        ? const Color.fromRGBO(255, 255, 255, 0.12)
-                        : const Color.fromRGBO(255, 255, 255, 0.90)),
-            ),
+            color: selected ? AppTheme.spec.primary : AppTheme.fillOf(isDark),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 icon,
-                size: 17,
-                color: selected
-                    ? Colors.white
-                    : (isDark
-                          ? AppTheme.iosLabelDark
-                          : AppTheme.iosLabelLight),
+                size: 19,
+                color: selected ? Colors.white : AppTheme.inkOf(isDark),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 4),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: selected
-                      ? Colors.white
-                      : (isDark
-                            ? AppTheme.iosLabelDark
-                            : AppTheme.iosLabelLight),
+                  color: selected ? Colors.white : AppTheme.inkOf(isDark),
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PaletteRow extends StatelessWidget {
+  final AppColorPalette palette;
+  final bool selected;
+
+  const _PaletteRow({required this.palette, required this.selected});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return AppPressable(
+      onTap: () => AppPreferencesStorage.instance.setPalette(palette),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: AppTheme.specFor(palette).primary,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                palette.displayName,
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            if (selected)
+              Icon(
+                Icons.check_rounded,
+                size: 22,
+                color: AppTheme.primaryOf(isDark),
+              ),
+          ],
         ),
       ),
     );

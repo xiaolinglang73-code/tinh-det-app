@@ -36,7 +36,7 @@ class NotePalette {
     NotePalette(
       lightBg: Color(0xFFF2F7FD),
       darkBg: Color(0xFF172230),
-      accent: Color(0xFF4A7FD4),
+      accent: Color(0xFF4C67F5),
       label: 'Xanh trời',
     ),
     NotePalette(
