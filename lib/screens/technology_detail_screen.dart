@@ -116,7 +116,18 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
     );
 
     if (confirmed != true) return;
-    await TechnologyStorage.instance.deleteItem(_item);
+    try {
+      await TechnologyStorage.instance.deleteItem(_item);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Chưa xóa được. Vui lòng thử lại.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     Navigator.of(context).pop();
   }
@@ -191,7 +202,7 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
                   _item.isPinned
                       ? Icons.star_rounded
                       : Icons.star_border_rounded,
-                  color: _item.isPinned ? const Color(0xFFF59E0B) : null,
+                  color: _item.isPinned ? Theme.of(context).colorScheme.primary : null,
                 ),
                 tooltip: _item.isPinned ? 'Bỏ ghim' : 'Ghim',
                 onPressed: () async {

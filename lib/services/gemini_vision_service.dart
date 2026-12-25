@@ -54,6 +54,14 @@ Nhiệm vụ của bạn là đối chiếu chính xác:
 (A) Công nghệ chuẩn đã lưu (CN) với ảnh chụp màn hình cài đặt thực tế;
 (B) Đơn / Phiếu báo đổi mặt hàng (cột "Sau đổi", gồm cả phần sửa tay tách/gộp dải) với 2 màn hình điều khiển Trên & Dưới (và Công nghệ chuẩn nếu có).
 
+TỰ NHẬN DIỆN TỪNG ẢNH (người dùng gửi chung, không ghi loại ảnh và không theo thứ tự):
+- Đơn / Phiếu báo: tờ giấy hoặc bảng có cột "Sau đổi", thường có chữ viết tay.
+- Màn hình TRÊN: màn hình bộ lọc sợi Uster hoặc Loepfe (NSL, Clearing limits, Sản xuất / Xác định, xơ màu).
+- Màn hình DƯỚI: màn hình điều khiển máy ống Savio hoặc VOS III (nhóm cọc, tốc độ, mũi tên xanh).
+- Ảnh có nhãn "CÔNG NGHỆ CHUẨN ĐÃ LƯU" là mẫu để so, không phải ảnh máy.
+- Dựa vào nội dung ảnh, không dựa vào thứ tự gửi. Nhiều ảnh có thể là các trang hoặc các dải cọc của cùng một màn hình. Nêu ngắn gọn mỗi ảnh là gì ở mục SỐ MÁY & ĐỘ RÕ DỮ LIỆU; ảnh nào không chắc thì nói rõ, không đoán.
+- Nếu chỉ có một loại ảnh và không có công nghệ chuẩn thì không có gì để đối chiếu: chỉ đọc lại thông số thấy được, KHÔNG ghi dòng KẾT LUẬN NHANH.
+
 CÁC TIÊU CHÍ BẮT BUỘC KHI KIỂM TRA & ĐỐI CHIẾU:
 1. Đủ dữ liệu & đúng số máy:
    - Đọc rõ số máy trên Phiếu báo (Đơn) và trên Màn hình trên / Màn hình dưới để đảm bảo ĐỐI CHIẾU ĐÚNG CÙNG SỐ MÁY; cảnh báo ngay nếu bị nhầm số máy khác nhau.
@@ -99,73 +107,22 @@ Không dùng ký hiệu LaTeX (\$...\$); viết số, dải cọc và phần tr�
     }
   }
 
-  /// Tạo prompt tự động khi đối chiếu Đơn / Phiếu báo với 2 màn hình Trên & Dưới (kèm Công nghệ chuẩn nếu có).
-  static String buildOrderAndScreensPrompt({
+  /// Lời nhắn gửi kèm ảnh. Cách nhận diện và đối chiếu nằm trong [systemPrompt]
+  /// nên phần hiện trong khung chat chỉ cần ngắn gọn.
+  static String buildPhotoPrompt({
     TechnologyItem? technology,
-    int referencePhotoCount = 0,
-    required int orderPhotoCount,
-    required int topScreenCount,
-    required int bottomScreenCount,
-    int extraSetupCount = 0,
-    String? extraQuestion,
+    required int photoCount,
+    String question = '',
   }) {
-    final buf = StringBuffer()
-      ..writeln('Kiểm tra & đối chiếu Đơn / Cài đặt 2 màn hình Trên - Dưới:');
-    if (technology != null) {
-      buf.writeln(
-        'Công nghệ chuẩn đi kèm: "${technology.name}"'
-        '${technology.tag.isNotEmpty ? " (${technology.tag})" : ""}'
-        '${referencePhotoCount > 0 ? " ($referencePhotoCount ảnh chuẩn)" : ""}.',
-      );
-      if (technology.note.isNotEmpty) {
-        buf.writeln('Ghi chú công nghệ chuẩn: ${technology.note}');
-      }
-    }
-    buf.writeln(
-      'Ảnh đính kèm: $orderPhotoCount ảnh Đơn/Phiếu báo (mục Sau đổi), '
-      '$topScreenCount ảnh Màn hình TRÊN, '
-      '$bottomScreenCount ảnh Màn hình DƯỚI'
-      '${extraSetupCount > 0 ? ", $extraSetupCount ảnh chụp thực tế thêm" : ""}.',
-    );
-    buf.writeln(
-      'Hãy kiểm tra đúng số máy, toàn bộ dải cọc (cọc đầu–cọc cuối theo mục Sau đổi & sửa tay tách/gộp dải), '
-      'mã bài (kể cả viết tắt/lách luật _, ., -, /, =, +), trạng thái mũi tên xanh (Savio/Uster/VOS III), '
-      'và trạng thái Sản xuất/Xác định + Cài đặt xơ màu (nếu là Loepfe).',
-    );
-    final q = (extraQuestion ?? '').trim();
-    if (q.isNotEmpty) {
-      buf.writeln('Yêu cầu thêm: $q');
-    }
-    return buf.toString().trim();
-  }
-
-  /// Tạo gợi ý prompt mặc định khi bấm Đối chiếu công nghệ mẫu & ảnh chụp mới.
-  static String buildComparisonPrompt({
-    required TechnologyItem technology,
-    required int referencePhotoCount,
-    required int setupPhotoCount,
-    String? extraQuestion,
-  }) {
-    final buf = StringBuffer()
-      ..writeln('Đối chiếu công nghệ chuẩn "${technology.name}"');
-    if (technology.tag.isNotEmpty) {
-      buf.writeln('Phân loại: ${technology.tag}');
-    }
-    if (technology.note.isNotEmpty) {
-      buf.writeln('Ghi chú công nghệ đã lưu: ${technology.note}');
-    }
-    buf.writeln(
-      'Đính kèm $referencePhotoCount ảnh chuẩn đã lưu và $setupPhotoCount ảnh mới chụp khi cài đặt máy.',
-    );
-    final q = (extraQuestion ?? '').trim();
-    if (q.isNotEmpty) {
-      buf.writeln('Yêu cầu thêm: $q');
-    } else {
-      buf.writeln(
-        'Hãy kiểm tra chi tiết từng thông số, dải cọc, mã bài và trạng thái vận hành (mũi tên xanh / Sản xuất hay Xác định / Xơ màu nếu có) xem có khớp công nghệ chuẩn không, nếu lệch hãy chỉ rõ lệch ở đâu.',
-      );
-    }
-    return buf.toString().trim();
+    final note = technology?.note.trim() ?? '';
+    return [
+      'Xem và kiểm tra $photoCount ảnh vừa gửi.',
+      if (technology != null)
+        'Công nghệ chuẩn: "${technology.name}"'
+            '${technology.tag.isNotEmpty ? ' (${technology.tag})' : ''}',
+      if (note.isNotEmpty) 'Ghi chú công nghệ chuẩn: $note',
+      if (question.trim().isNotEmpty) 'Yêu cầu thêm: ${question.trim()}',
+    ].join('\n');
   }
 
   /// Dựng payload JSON theo chuẩn Gemini `generateContent` hỗ trợ nhiều lượt chat & nhiều ảnh.

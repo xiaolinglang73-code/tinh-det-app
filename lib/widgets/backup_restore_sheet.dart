@@ -254,9 +254,7 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
               Container(
                 padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF222A3B)
-                      : const Color(0xFFF2F2F5),
+                  color: AppTheme.fillOf(isDark),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
@@ -309,12 +307,10 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
                 Container(
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF1E2D36)
-                        : const Color(0xFFF2F2F5),
+                    color: AppTheme.fillOf(isDark),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: AppTheme.primaryBlue.withAlpha(80),
+                      color: AppTheme.primaryOf(isDark).withAlpha(80),
                     ),
                   ),
                   child: Column(
@@ -331,6 +327,7 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
                         '• ${preview.techCount} công nghệ (${preview.techImages.length} ảnh)\n'
                         '• ${preview.noteCount} ghi chú (${preview.noteImages.length} ảnh)\n'
                         '• ${preview.speedCount} dòng bảng tốc độ\n'
+                        '${preview.excelTechCount > 0 ? '• ${preview.excelTechCount} công nghệ Excel\n' : ''}'
                         '• ${preview.aiChatCount} cuộc trò chuyện AI (${preview.aiChatImages.length} ảnh)\n'
                         '• ${preview.calcHistoryCount} lịch sử tính công thức',
                         style: theme.textTheme.bodyMedium,
@@ -390,10 +387,10 @@ class _MiniStatChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF2C3049) : Colors.white,
+        color: isDark ? AppTheme.lineDark : AppTheme.paper,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark ? const Color(0xFF394662) : const Color(0xFFDFE0E8),
+          color: AppTheme.lineOf(isDark),
         ),
       ),
       child: Text(

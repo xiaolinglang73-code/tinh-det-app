@@ -4,6 +4,7 @@ import 'screens/home_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/app_preferences_storage.dart';
 import 'theme/app_theme.dart';
+import 'widgets/keyboard_done_bar.dart';
 
 class DetApp extends StatefulWidget {
   final bool showSplash;
@@ -45,6 +46,7 @@ class _DetAppState extends State<DetApp> {
           themeMode: prefs.themeModeNotifier.value,
           theme: AppTheme.lightTheme(palette),
           darkTheme: AppTheme.darkTheme(palette),
+          builder: (_, child) => KeyboardDoneBar(child: child!),
           home: widget.showSplash
               ? const SplashScreen()
               : const HomeScreen(),

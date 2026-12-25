@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import 'app_surface.dart';
 
+/// Vùng nội dung thấp hơn mức này (bàn phím mở, xoay ngang) thì chuyển bố cục gọn.
+const double kCompactBodyHeight = 460;
+
 /// Thanh chọn một trong vài phương án.
 class IosSegmentedSwitch<T> extends StatelessWidget {
   final List<IosSegmentOption<T>> options;
@@ -180,6 +183,9 @@ class QuickValuePill extends StatelessWidget {
   final String label;
   final bool selected;
   final LinearGradient? activeGradient;
+
+  /// Mũi tên xuống: bấm để mở danh sách chọn.
+  final bool showArrow;
   final VoidCallback onTap;
 
   const QuickValuePill({
@@ -187,6 +193,7 @@ class QuickValuePill extends StatelessWidget {
     required this.label,
     required this.selected,
     this.activeGradient,
+    this.showArrow = false,
     required this.onTap,
   });
 
@@ -206,11 +213,26 @@ class QuickValuePill extends StatelessWidget {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? AppTheme.spec.primary : AppTheme.fillOf(isDark),
+            color: selected
+                ? activeGradient?.colors.first ?? AppTheme.spec.primary
+                : AppTheme.fillOf(isDark),
             borderRadius: BorderRadius.circular(20),
           ),
-          child: Text(
-            label,
+          child: Text.rich(
+            TextSpan(
+              text: label,
+              children: [
+                if (showArrow)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: selected ? Colors.white : AppTheme.inkOf(isDark),
+                    ),
+                  ),
+              ],
+            ),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
@@ -267,7 +289,7 @@ class AdaptivePhoneFrame extends StatelessWidget {
   }
 }
 
-/// Thanh 5 tab dưới cùng; "Kiểm máy" là việc chính nên luôn nổi màu vàng.
+/// Thanh 6 tab dưới cùng; chỉ tab đang mở có nền màu.
 class IosBottomDock extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelect;
@@ -278,24 +300,46 @@ class IosBottomDock extends StatelessWidget {
     required this.onSelect,
   });
 
-  static const List<({String label, IconData icon})> _items = [
-    (label: 'Trang chủ', icon: Icons.home_outlined),
-    (label: 'Tính', icon: Icons.calculate_outlined),
-    (label: 'Kiểm máy', icon: Icons.fact_check_outlined),
-    (label: 'Sổ tay', icon: Icons.menu_book_outlined),
-    (label: 'Tốc độ', icon: Icons.speed_outlined),
+  static const List<({String label, IconData icon, IconData activeIcon})> _items = [
+    (
+      label: 'Trang chủ',
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
+    ),
+    (
+      label: 'Tính',
+      icon: Icons.calculate_outlined,
+      activeIcon: Icons.calculate_rounded,
+    ),
+    (
+      label: 'Kiểm máy',
+      icon: Icons.fact_check_outlined,
+      activeIcon: Icons.fact_check_rounded,
+    ),
+    (
+      label: 'Công nghệ',
+      icon: Icons.tune_rounded,
+      activeIcon: Icons.tune_rounded,
+    ),
+    (
+      label: 'Sổ tay',
+      icon: Icons.menu_book_outlined,
+      activeIcon: Icons.menu_book_rounded,
+    ),
+    (
+      label: 'Tốc độ',
+      icon: Icons.speed_outlined,
+      activeIcon: Icons.speed_rounded,
+    ),
   ];
-  static const int _highlightIndex = 2;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final spec = AppTheme.spec;
     final activeColor = AppTheme.primaryOf(isDark);
 
     Widget item(int index) {
       final selected = index == selectedIndex;
-      final highlight = index == _highlightIndex;
       final color = selected ? activeColor : AppTheme.mutedOf(isDark);
       return Expanded(
         child: Semantics(
@@ -312,31 +356,33 @@ class IosBottomDock extends StatelessWidget {
               children: [
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
-                  width: 48,
+                  width: 46,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: highlight
-                        ? AppTheme.thread
-                        : (isDark ? spec.darkSelected : spec.lightSelected)
-                            .withAlpha(selected ? 255 : 0),
+                    color: AppTheme.spec.primary.withAlpha(selected ? 255 : 0),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Icon(
-                    _items[index].icon,
+                    selected ? _items[index].activeIcon : _items[index].icon,
                     size: 22,
-                    color: highlight ? AppTheme.ink : color,
+                    color: selected ? Colors.white : color,
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  _items[index].label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: color,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _items[index].label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: color,
+                    ),
                   ),
+                ),
                 ),
               ],
             ),
@@ -345,17 +391,21 @@ class IosBottomDock extends StatelessWidget {
       );
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: isDark ? AppTheme.night : AppTheme.paper,
-        border: Border(top: BorderSide(color: AppTheme.lineOf(isDark))),
-      ),
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.only(bottom: 8),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 9, 8, 0),
-          child: Row(children: List.generate(_items.length, item)),
+    // Sáu tab chật ngang nên chữ ở đây chỉ phóng to vừa phải.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: isDark ? AppTheme.night : AppTheme.paper,
+          border: Border(top: BorderSide(color: AppTheme.lineOf(isDark))),
+        ),
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: 8),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 9, 4, 0),
+            child: Row(children: List.generate(_items.length, item)),
+          ),
         ),
       ),
     );

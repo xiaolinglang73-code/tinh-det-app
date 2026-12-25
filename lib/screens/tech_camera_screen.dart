@@ -132,7 +132,8 @@ class _TechCameraScreenState extends State<TechCameraScreen>
 
     final controller = CameraController(
       _cameras[index],
-      ResolutionPreset.high,
+      // Màn hình máy nhiều số nhỏ: 1080p để AI và người đọc rõ hơn 720p.
+      ResolutionPreset.veryHigh,
       enableAudio: false,
     );
 

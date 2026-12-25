@@ -7,6 +7,7 @@ import 'package:det_app/models/speed_entry.dart';
 import 'package:det_app/services/ai_chat_storage.dart';
 import 'package:det_app/services/app_backup_service.dart';
 import 'package:det_app/services/calculation_history_storage.dart';
+import 'package:det_app/services/clearer_tech_storage.dart';
 import 'package:det_app/services/note_storage.dart';
 import 'package:det_app/services/speed_storage.dart';
 import 'package:det_app/services/technology_storage.dart';
@@ -20,6 +21,7 @@ void main() {
         Directory.systemTemp.createTempSync('yidoan_src_imgs_');
     TechnologyStorage.instance.setBaseDirForTest(baseDir);
     NoteStorage.instance.setBaseDirForTest(baseDir);
+    ClearerTechStorage.instance.setBaseDirForTest(baseDir);
     SpeedStorage.instance.setBaseDirForTest(baseDir);
     SpeedStorage.instance.setMemoryStoreForTest(enabled: false);
     CalculationHistoryStorage.instance.setBaseDirForTest(baseDir);
@@ -30,6 +32,7 @@ void main() {
     addTearDown(() {
       TechnologyStorage.instance.setBaseDirForTest(null);
       NoteStorage.instance.setBaseDirForTest(null);
+      ClearerTechStorage.instance.setBaseDirForTest(null);
       SpeedStorage.instance.setBaseDirForTest(null);
       CalculationHistoryStorage.instance.setBaseDirForTest(null);
       AiChatStorage.instance.setBaseDirForTest(null);
@@ -233,11 +236,13 @@ void main() {
         Directory.systemTemp.createTempSync('yidoan_concurrent_store_');
     TechnologyStorage.instance.setBaseDirForTest(baseDir);
     NoteStorage.instance.setBaseDirForTest(baseDir);
+    ClearerTechStorage.instance.setBaseDirForTest(baseDir);
     AiChatStorage.instance.setBaseDirForTest(baseDir);
     AiChatStorage.instance.setMemoryStoreForTest(enabled: false);
     addTearDown(() {
       TechnologyStorage.instance.setBaseDirForTest(null);
       NoteStorage.instance.setBaseDirForTest(null);
+      ClearerTechStorage.instance.setBaseDirForTest(null);
       AiChatStorage.instance.setBaseDirForTest(null);
       try {
         if (baseDir.existsSync()) baseDir.deleteSync(recursive: true);

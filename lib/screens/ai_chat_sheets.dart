@@ -21,7 +21,7 @@ class _AiTypingBubble extends StatelessWidget {
               height: 16,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: AppTheme.primaryBlue,
+                color: AppTheme.primaryOf(isDark),
               ),
             ),
             const SizedBox(width: 10),
@@ -183,27 +183,24 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF12866A).withAlpha(24),
+                    color: AppTone.ok(isDark).bg,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: const Color(0xFF12866A).withAlpha(80),
-                    ),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.verified_rounded,
                         size: 18,
-                        color: Color(0xFF12866A),
+                        color: AppTone.ok(isDark).fg,
                       ),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Đã kết nối sẵn Gemini AI • Không cần nhập Key',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF2D7A63),
+                            color: AppTone.ok(isDark).fg,
                           ),
                         ),
                       ),
@@ -264,20 +261,16 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                     padding: const EdgeInsets.only(bottom: 7),
                     child: Material(
                       color: selected
-                          ? AppTheme.primaryBlue.withAlpha(
+                          ? AppTheme.primaryOf(isDark).withAlpha(
                               isDark ? 38 : 20,
                             )
-                          : (isDark
-                                ? const Color(0xFF171A2C)
-                                : const Color(0xFFF2F2F5)),
+                          : AppTheme.fillOf(isDark),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(13),
                         side: BorderSide(
                           color: selected
-                              ? AppTheme.primaryBlue
-                              : (isDark
-                                    ? const Color(0xFF2C3049)
-                                    : const Color(0xFFDFE0E8)),
+                              ? AppTheme.primaryOf(isDark)
+                              : AppTheme.lineOf(isDark),
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -296,7 +289,7 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                                     : Icons.radio_button_off_rounded,
                                 size: 19,
                                 color: selected
-                                    ? AppTheme.primaryBlue
+                                    ? AppTheme.primaryOf(isDark)
                                     : Colors.grey,
                               ),
                               const SizedBox(width: 10),
@@ -331,10 +324,9 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: (_statusIsError
-                            ? const Color(0xFFD6402F)
-                            : const Color(0xFF12866A))
-                        .withAlpha(24),
+                    color: _statusIsError
+                        ? AppTone.bad(isDark).bg
+                        : AppTone.ok(isDark).bg,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -342,8 +334,8 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                     style: TextStyle(
                       fontSize: 12,
                       color: _statusIsError
-                          ? const Color(0xFFD6402F)
-                          : const Color(0xFF12866A),
+                          ? AppTone.bad(isDark).fg
+                          : AppTone.ok(isDark).fg,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -486,10 +478,8 @@ class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
                   }
                   return Material(
                     color: selected
-                        ? AppTheme.primaryBlue.withAlpha(24)
-                        : (isDark
-                              ? const Color(0xFF171A2C)
-                              : const Color(0xFFF2F2F5)),
+                        ? AppTheme.primaryOf(isDark).withAlpha(24)
+                        : AppTheme.fillOf(isDark),
                     borderRadius: BorderRadius.circular(14),
                     clipBehavior: Clip.antiAlias,
                     child: ListTile(
@@ -510,7 +500,7 @@ class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
                                   ),
                                 )
                               : Container(
-                                  color: AppTheme.primaryBlue
+                                  color: AppTheme.primaryOf(isDark)
                                       .withAlpha(40),
                                   child: const Icon(Icons.image_outlined),
                                 ),
@@ -531,7 +521,7 @@ class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
                       trailing: selected
                           ? Icon(
                               Icons.check_circle_rounded,
-                              color: AppTheme.primaryBlue,
+                              color: AppTheme.primaryOf(isDark),
                             )
                           : const Icon(Icons.chevron_right_rounded),
                     ),
@@ -546,18 +536,20 @@ class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
   }
 }
 
-enum _HistoryFilter { all, today, matched, mismatch }
-
 class _ChatHistorySheet extends StatefulWidget {
   final List<AiChatSession> sessions;
   final String? activeSessionId;
+
+  /// Mở sẵn bộ lọc "Hôm nay" với kết quả này.
+  final AiSessionVerdict? initialVerdict;
   final ValueChanged<AiChatSession> onSelectSession;
   final VoidCallback onStartNew;
-  final Future<void> Function(String sessionId) onDeleteSession;
+  final Future<bool> Function(String sessionId) onDeleteSession;
 
   const _ChatHistorySheet({
     required this.sessions,
     required this.activeSessionId,
+    this.initialVerdict,
     required this.onSelectSession,
     required this.onStartNew,
     required this.onDeleteSession,
@@ -569,7 +561,8 @@ class _ChatHistorySheet extends StatefulWidget {
 
 class _ChatHistorySheetState extends State<_ChatHistorySheet> {
   late List<AiChatSession> _items;
-  _HistoryFilter _filter = _HistoryFilter.all;
+  late AiSessionVerdict? _verdict = widget.initialVerdict;
+  late bool _todayOnly = widget.initialVerdict != null;
 
   @override
   void initState() {
@@ -586,6 +579,55 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
     final hh = dt.hour.toString().padLeft(2, '0');
     final min = dt.minute.toString().padLeft(2, '0');
     return '$dd/$mm/${dt.year} • $hh:$min';
+  }
+
+  Future<bool> _confirmDelete(AiChatSession session) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Xóa cuộc kiểm này?'),
+        content: Text('"${session.title}" và ảnh đã chụp sẽ bị xóa khỏi máy.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  Widget _filterChip(
+    String label, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return QuickValuePill(
+      label: label,
+      selected: selected,
+      onTap: () => setState(onTap),
+    );
+  }
+
+  /// Kết quả đáng chú ý nhất trong cuộc: còn máy lệch thì báo lệch.
+  AiSessionVerdict _overall(List<AiMachineCheck> checks) {
+    for (final v in const [
+      AiSessionVerdict.mismatch,
+      AiSessionVerdict.unclear,
+      AiSessionVerdict.matched,
+    ]) {
+      if (checks.any((c) => c.verdict == v)) return v;
+    }
+    return AiSessionVerdict.info;
   }
 
   Color _verdictColor(AiSessionVerdict verdict, bool isDark) {
@@ -610,28 +652,21 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
     final todayItems = _items
         .where((s) => _isSameDay(s.updatedAt, now))
         .toList();
-    final todayMatched = todayItems
-        .where((s) => s.verdict == AiSessionVerdict.matched)
-        .length;
-    final todayMismatch = todayItems
-        .where((s) => s.verdict == AiSessionVerdict.mismatch)
-        .length;
+    final today = ShiftSummary.of(_items, now);
     final todayMachines = {
-      for (final s in todayItems)
-        if ((s.machineLabel ?? '').isNotEmpty) s.machineLabel!,
-    }.toList();
+      for (final c in today.checks)
+        if (c.machineLabel != null) c.machineLabel!,
+    };
 
     final filtered = _items.where((s) {
-      switch (_filter) {
-        case _HistoryFilter.all:
-          return true;
-        case _HistoryFilter.today:
-          return _isSameDay(s.updatedAt, now);
-        case _HistoryFilter.matched:
-          return s.verdict == AiSessionVerdict.matched;
-        case _HistoryFilter.mismatch:
-          return s.verdict == AiSessionVerdict.mismatch;
-      }
+      if (_todayOnly && !_isSameDay(s.updatedAt, now)) return false;
+      if (_verdict == null) return true;
+      // Lọc trong ngày dùng đúng cách đếm của Trang chủ: máy đã kiểm lại ở cuộc
+      // khác thì không tính kết quả cũ nữa.
+      final checks = _todayOnly
+          ? today.checks.where((c) => c.sessionId == s.id)
+          : s.latestChecks;
+      return checks.any((c) => c.verdict == _verdict);
     }).toList();
 
     return ConstrainedBox(
@@ -694,12 +729,10 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF171A2C)
-                        : const Color(0xFFF2F2F5),
+                    color: AppTheme.fillOf(isDark),
                     borderRadius: BorderRadius.circular(13),
                     border: Border.all(
-                      color: AppTheme.primaryBlue.withAlpha(65),
+                      color: AppTheme.primaryOf(isDark).withAlpha(65),
                     ),
                   ),
                   child: Column(
@@ -707,7 +740,8 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                     children: [
                       Text(
                         'Chốt ca hôm nay: ${todayItems.length} lượt • '
-                        '$todayMatched Khớp • $todayMismatch Có lệch',
+                        '${today.matched} Khớp • ${today.mismatch} Có lệch'
+                        '${today.unclear > 0 ? ' • ${today.unclear} Chưa rõ' : ''}',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -735,21 +769,29 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final opt in const [
-                        (_HistoryFilter.all, 'Tất cả'),
-                        (_HistoryFilter.today, 'Hôm nay'),
-                        (_HistoryFilter.matched, 'Khớp'),
-                        (_HistoryFilter.mismatch, 'Có lệch'),
+                      _filterChip(
+                        'Tất cả',
+                        selected: !_todayOnly && _verdict == null,
+                        onTap: () {
+                          _todayOnly = false;
+                          _verdict = null;
+                        },
+                      ),
+                      _filterChip(
+                        'Hôm nay',
+                        selected: _todayOnly,
+                        onTap: () => _todayOnly = !_todayOnly,
+                      ),
+                      for (final (verdict, label) in const [
+                        (AiSessionVerdict.matched, 'Khớp'),
+                        (AiSessionVerdict.mismatch, 'Có lệch'),
+                        (AiSessionVerdict.unclear, 'Chưa rõ'),
                       ])
-                        ChoiceChip(
-                          label: Text(
-                            opt.$2,
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
-                          selected: _filter == opt.$1,
-                          visualDensity: VisualDensity.compact,
-                          onSelected: (_) =>
-                              setState(() => _filter = opt.$1),
+                        _filterChip(
+                          label,
+                          selected: _verdict == verdict,
+                          onTap: () => _verdict =
+                              _verdict == verdict ? null : verdict,
                         ),
                     ],
                   ),
@@ -777,15 +819,15 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                         final session = filtered[index];
                         final isCurrent = session.id == widget.activeSessionId;
                         final attCount = session.totalAttachmentCount;
-                        final vColor = _verdictColor(session.verdict, isDark);
+                        final checks = session.latestChecks;
+                        final overall = _overall(checks);
+                        final vColor = _verdictColor(overall, isDark);
                         return Material(
                           color: isCurrent
-                              ? AppTheme.primaryBlue.withAlpha(
+                              ? AppTheme.primaryOf(isDark).withAlpha(
                                   isDark ? 34 : 20,
                                 )
-                              : (isDark
-                                    ? const Color(0xFF171A2C)
-                                    : const Color(0xFFF2F2F5)),
+                              : AppTheme.fillOf(isDark),
                           borderRadius: BorderRadius.circular(14),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
@@ -805,10 +847,9 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Icon(
-                                      session.verdict ==
-                                              AiSessionVerdict.matched
+                                      overall == AiSessionVerdict.matched
                                           ? Icons.verified_rounded
-                                          : session.verdict ==
+                                          : overall ==
                                                   AiSessionVerdict.mismatch
                                               ? Icons.warning_amber_rounded
                                               : Icons.auto_awesome_rounded,
@@ -846,7 +887,7 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                                                       vertical: 2,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: AppTheme.primaryBlue
+                                                  color: AppTheme.primaryOf(isDark)
                                                       .withAlpha(32),
                                                   borderRadius:
                                                       BorderRadius.circular(8),
@@ -856,7 +897,7 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                                                   style: TextStyle(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
-                                                    color: AppTheme.primaryBlue,
+                                                    color: AppTheme.primaryOf(isDark),
                                                   ),
                                                 ),
                                               ),
@@ -869,47 +910,22 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                                           crossAxisAlignment:
                                               WrapCrossAlignment.center,
                                           children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 6,
-                                                    vertical: 1.5,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: vColor.withAlpha(24),
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
+                                            if (checks.isEmpty)
+                                              _ResultBadge(
+                                                label:
+                                                    session.verdict.shortLabel,
+                                                color: vColor,
                                               ),
-                                              child: Text(
-                                                session.verdict.shortLabel,
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: vColor,
-                                                ),
-                                              ),
-                                            ),
-                                            if ((session.machineLabel ?? '')
-                                                .isNotEmpty)
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 6,
-                                                      vertical: 1.5,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: isDark
-                                                      ? const Color(0xFF2C3049)
-                                                      : const Color(0xFFF2F2F5),
-                                                  borderRadius:
-                                                      BorderRadius.circular(6),
-                                                ),
-                                                child: Text(
-                                                  session.machineLabel!,
-                                                  style: const TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
+                                            for (final c in checks)
+                                              _ResultBadge(
+                                                label: [
+                                                  if (c.machineLabel != null)
+                                                    c.machineLabel!,
+                                                  c.verdict.shortLabel,
+                                                ].join(' '),
+                                                color: _verdictColor(
+                                                  c.verdict,
+                                                  isDark,
                                                 ),
                                               ),
                                             Text(
@@ -940,8 +956,12 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                                       color: Colors.grey.shade500,
                                     ),
                                     onPressed: () async {
-                                      await widget.onDeleteSession(session.id);
-                                      if (!mounted) return;
+                                      if (!await _confirmDelete(session)) {
+                                        return;
+                                      }
+                                      final deleted = await widget
+                                          .onDeleteSession(session.id);
+                                      if (!mounted || !deleted) return;
                                       setState(() {
                                         _items.removeWhere(
                                           (e) => e.id == session.id,
@@ -964,101 +984,26 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
   }
 }
 
-class _OrderPhotoSlotCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final List<String> paths;
-  final bool isDark;
-  final VoidCallback onTap;
-  final VoidCallback onClear;
+class _ResultBadge extends StatelessWidget {
+  final String label;
+  final Color color;
 
-  const _OrderPhotoSlotCard({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.paths,
-    required this.isDark,
-    required this.onTap,
-    required this.onClear,
-  });
+  const _ResultBadge({required this.label, required this.color});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hasPhotos = paths.isNotEmpty;
-    final ok = AppTone.ok(isDark);
-
-    return Material(
-      color: AppTheme.fillOf(isDark),
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 96,
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    if (hasPhotos)
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: ok.bg,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Icons.check_rounded, size: 18, color: ok.fg),
-                      )
-                    else
-                      Icon(icon, size: 24, color: AppTheme.primaryOf(isDark)),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          hasPhotos ? '${paths.length} ảnh' : subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 12.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (hasPhotos)
-                Positioned(
-                  right: 0,
-                  top: 0,
-                  child: IconButton(
-                    tooltip: 'Xóa ảnh $title',
-                    onPressed: onClear,
-                    icon: Icon(
-                      Icons.close_rounded,
-                      size: 18,
-                      color: AppTheme.mutedOf(isDark),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withAlpha(28),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: color,
         ),
       ),
     );

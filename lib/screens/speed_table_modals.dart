@@ -15,10 +15,14 @@ class _ImportSheetPickerModal extends StatefulWidget {
   final List<ExcelSheetPreview> previews;
   final bool hasExistingData;
 
+  /// Số dòng tự thêm hoặc sửa tay, sẽ mất nếu thay cả bảng.
+  final int manualCount;
+
   const _ImportSheetPickerModal({
     required this.fileName,
     required this.previews,
     required this.hasExistingData,
+    required this.manualCount,
   });
 
   @override
@@ -28,7 +32,7 @@ class _ImportSheetPickerModal extends StatefulWidget {
 
 class _ImportSheetPickerModalState extends State<_ImportSheetPickerModal> {
   late Set<String> _selectedSheets;
-  bool _replaceExisting = true;
+  late bool _replaceExisting = widget.manualCount == 0;
 
   @override
   void initState() {
@@ -100,6 +104,15 @@ class _ImportSheetPickerModalState extends State<_ImportSheetPickerModal> {
                     IosSegmentOption(value: false, label: 'Gộp thêm vào'),
                   ],
                 ),
+                if (_replaceExisting && widget.manualCount > 0) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '${widget.manualCount} dòng bạn tự thêm hoặc sửa tay sẽ bị xóa. Chọn "Gộp thêm vào" để giữ lại.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppTone.bad(isDark).fg,
+                    ),
+                  ),
+                ],
               ],
               const SizedBox(height: 12),
               Flexible(
@@ -114,15 +127,11 @@ class _ImportSheetPickerModalState extends State<_ImportSheetPickerModal> {
                         ? 'Ẩn trong Excel'
                         : (sheet.isLegacyHint ? 'Cũ / phụ' : '');
                     return Material(
-                      color: isDark
-                          ? const Color(0xFF21293B)
-                          : const Color(0xFFF2F2F5),
+                      color: AppTheme.fillOf(isDark),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                         side: BorderSide(
-                          color: isDark
-                              ? const Color(0xFF2C3049)
-                              : const Color(0xFFDFE0E8),
+                          color: AppTheme.lineOf(isDark),
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -137,7 +146,7 @@ class _ImportSheetPickerModalState extends State<_ImportSheetPickerModal> {
                             }
                           });
                         },
-                        activeColor: AppTheme.primaryBlue,
+                        activeColor: AppTheme.spec.primary,
                         title: Row(
                           children: [
                             Flexible(
@@ -158,15 +167,15 @@ class _ImportSheetPickerModalState extends State<_ImportSheetPickerModal> {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.orange.withAlpha(32),
+                                  color: AppTone.warn(isDark).bg,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   badgeLabel,
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFFC47A36),
+                                    color: AppTone.warn(isDark).fg,
                                   ),
                                 ),
                               ),
@@ -254,8 +263,7 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
       if (entry.group.isNotEmpty) (label: 'Nhóm', value: entry.group),
       if (entry.fiberType.isNotEmpty)
         (label: 'Loại sợi (JC/C)', value: entry.fiberType),
-      if (entry.yarnCount.isNotEmpty)
-        (label: 'Chỉ số', value: entry.yarnCount),
+      if (entry.yarnCount.isNotEmpty) (label: 'Chỉ số', value: entry.yarnCount),
       if (entry.tension.isNotEmpty) (label: 'Sức căng', value: entry.tension),
       if (entry.acceleration.isNotEmpty)
         (label: 'Tăng tốc', value: entry.acceleration),
@@ -363,9 +371,7 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
                           vertical: 9,
                         ),
                         decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF171A2C)
-                              : const Color(0xFFF2F2F5),
+                          color: AppTheme.fillOf(isDark),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
@@ -421,14 +427,14 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
                   ),
                   TextButton.icon(
                     onPressed: onDelete,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline_rounded,
                       size: 17,
-                      color: Color(0xFFD6402F),
+                      color: AppTone.bad(isDark).fg,
                     ),
-                    label: const Text(
+                    label: Text(
                       'Xóa',
-                      style: TextStyle(color: Color(0xFFD6402F)),
+                      style: TextStyle(color: AppTone.bad(isDark).fg),
                     ),
                   ),
                 ],
@@ -453,9 +459,7 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF171A2C)
-                          : const Color(0xFFF2F2F5),
+                      color: AppTheme.fillOf(isDark),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
@@ -486,7 +490,7 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontFeatures: const [FontFeature.tabularFigures()],
-                            color: AppTheme.primaryBlue,
+                            color: AppTheme.primaryOf(isDark),
                           ),
                         ),
                       ],
@@ -567,28 +571,29 @@ class _SpeedEntryFormModalState extends State<_SpeedEntryFormModal> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final now = DateTime.now();
     final e = widget.initial;
-    Navigator.pop(
-      context,
-      SpeedEntry(
-        id: e?.id ?? 'manual_${now.microsecondsSinceEpoch}',
-        sheetName: e?.sheetName ?? widget.defaultSheetName,
-        year: e?.year ?? now.year,
-        month: e?.month ?? '${now.month}',
-        day: e?.day ?? '${now.day}',
-        rowOrder: e?.rowOrder ?? now.microsecondsSinceEpoch,
-        machine: _machineCtrl.text.trim(),
-        group: _groupCtrl.text.trim(),
-        fiberType: _fiberCtrl.text.trim(),
-        yarnCount: _countCtrl.text.trim(),
-        productCode: _codeCtrl.text.trim(),
-        tension: _tensionCtrl.text.trim(),
-        speed: _speedCtrl.text.trim(),
-        acceleration: _accelCtrl.text.trim(),
-        minSpeed: _minSpeedCtrl.text.trim(),
-        note: _noteCtrl.text.trim(),
-        updatedAt: now,
-      ),
+    final next = SpeedEntry(
+      id: e?.id ?? 'manual_${now.microsecondsSinceEpoch}',
+      sheetName: e?.sheetName ?? widget.defaultSheetName,
+      year: e?.year ?? now.year,
+      month: e?.month ?? '${now.month}',
+      day: e?.day ?? '${now.day}',
+      rowOrder: e?.rowOrder ?? now.microsecondsSinceEpoch,
+      machine: _machineCtrl.text.trim(),
+      group: _groupCtrl.text.trim(),
+      fiberType: _fiberCtrl.text.trim(),
+      yarnCount: _countCtrl.text.trim(),
+      productCode: _codeCtrl.text.trim(),
+      tension: _tensionCtrl.text.trim(),
+      speed: _speedCtrl.text.trim(),
+      acceleration: _accelCtrl.text.trim(),
+      minSpeed: _minSpeedCtrl.text.trim(),
+      note: _noteCtrl.text.trim(),
+      updatedAt: now,
     );
+    final isEdited = e != null &&
+        !e.id.startsWith('manual_') &&
+        (e.isEdited || !next.hasSameContentAs(e));
+    Navigator.pop(context, next.copyWith(isEdited: isEdited));
   }
 
   @override
@@ -606,174 +611,174 @@ class _SpeedEntryFormModalState extends State<_SpeedEntryFormModal> {
           ),
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.withAlpha(90),
-                      borderRadius: BorderRadius.circular(2),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.withAlpha(90),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  widget.initial == null
-                      ? 'Thêm dòng tốc độ'
-                      : 'Chỉnh sửa thông số',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+                  const SizedBox(height: 12),
+                  Text(
+                    widget.initial == null
+                        ? 'Thêm dòng tốc độ'
+                        : 'Chỉnh sửa thông số',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _codeCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Mã hàng *',
-                    hintText: 'Ví dụ: D83CCSR10SB-VP02A-380-TS',
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _codeCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Mã hàng *',
+                      hintText: 'Ví dụ: D83CCSR10SB-VP02A-380-TS',
+                    ),
+                    validator: (val) {
+                      if ((val ?? '').trim().isEmpty &&
+                          _speedCtrl.text.trim().isEmpty) {
+                        return 'Nhập mã hàng hoặc tốc độ';
+                      }
+                      return null;
+                    },
                   ),
-                  validator: (val) {
-                    if ((val ?? '').trim().isEmpty &&
-                        _speedCtrl.text.trim().isEmpty) {
-                      return 'Nhập mã hàng hoặc tốc độ';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _speedCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Tốc độ *',
-                          hintText: '1350',
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _speedCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Tốc độ *',
+                            hintText: '1350',
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _machineCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Máy',
-                          hintText: '1, 2, 3...',
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _machineCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Máy',
+                            hintText: '1, 2, 3...',
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _groupCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Nhóm',
-                          hintText: '1-24',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _fiberCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'JC/C',
-                          hintText: 'C, JC, CSR...',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _countCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Chỉ số',
-                          hintText: '10, 50...',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _tensionCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Sức căng',
-                          hintText: '26.6 hoặc 45*50',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _accelCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Tăng tốc',
-                          hintText: '10s-12s-15s',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _minSpeedCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Tốc độ thấp nhất',
-                          hintText: '80',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: _noteCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Ghi chú thêm',
+                    ],
                   ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Hủy'),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _groupCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Nhóm',
+                            hintText: '1-24',
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 2,
-                      child: GradientPillButton(
-                        label: 'Lưu dòng',
-                        icon: Icons.save_rounded,
-                        gradient: AppTheme.speedGradient,
-                        onPressed: _save,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _fiberCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'JC/C',
+                            hintText: 'C, JC, CSR...',
+                          ),
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _countCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Chỉ số',
+                            hintText: '10, 50...',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _tensionCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Sức căng',
+                            hintText: '26.6 hoặc 45*50',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _accelCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Tăng tốc',
+                            hintText: '10s-12s-15s',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _minSpeedCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Tốc độ thấp nhất',
+                            hintText: '80',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _noteCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Ghi chú thêm',
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Hủy'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: GradientPillButton(
+                          label: 'Lưu dòng',
+                          icon: Icons.save_rounded,
+                          gradient: AppTheme.speedGradient,
+                          onPressed: _save,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
         ),
       ),
     );

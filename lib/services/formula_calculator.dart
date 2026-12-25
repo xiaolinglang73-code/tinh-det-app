@@ -713,7 +713,7 @@ class FormulaCalculator {
     final rounded2 = roundSignedHalfUp(deviation, 2);
     final devStr = rounded2 > 0
         ? '+${rounded2.toStringAsFixed(2)}'
-        : rounded2.toStringAsFixed(2);
+        : (rounded2 == 0 ? 0.0 : rounded2).toStringAsFixed(2);
 
     final expression =
         '(($totalStr ÷ $spindleCount ÷ 1.064) − $stdStr) ÷ $stdStr × 100 = ($actualStr − $stdStr) ÷ $stdStr × 100 = $devStr%';

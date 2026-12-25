@@ -197,14 +197,6 @@ class NoteStorage {
         ),
       ];
 
-      if (existing != null) {
-        await LocalMediaHelper.deleteRemovedImages(
-          imagesDir: imagesDir,
-          oldFileNames: existing.imageFileNames,
-          retainedFileNames: savedFileNames,
-        );
-      }
-
       final note = NoteItem(
         id: id,
         title: title.trim(),
@@ -226,6 +218,14 @@ class NoteStorage {
 
       _sortNotes(notes);
       await _writeAll(notes);
+      // Lưu xong mới xóa ảnh cũ, để lỗi giữa chừng không làm mất ảnh.
+      if (existing != null) {
+        await LocalMediaHelper.deleteRemovedImages(
+          imagesDir: imagesDir,
+          oldFileNames: existing.imageFileNames,
+          retainedFileNames: savedFileNames,
+        );
+      }
       return note;
     });
   }
@@ -245,14 +245,15 @@ class NoteStorage {
     });
   }
 
+  /// Ghim không phải là sửa nội dung nên giữ nguyên thời điểm cập nhật.
   Future<void> togglePin(NoteItem note) {
-    return saveNote(
-      existing: note,
-      title: note.title,
-      content: note.content,
-      colorIndex: note.colorIndex,
-      isPinned: !note.isPinned,
-      retainedFileNames: note.imageFileNames,
-    );
+    return _serializeWrite(() async {
+      final notes = await loadAll();
+      final idx = notes.indexWhere((e) => e.id == note.id);
+      if (idx < 0) return;
+      notes[idx] = notes[idx].copyWith(isPinned: !note.isPinned);
+      _sortNotes(notes);
+      await _writeAll(notes);
+    });
   }
 }

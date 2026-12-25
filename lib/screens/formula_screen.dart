@@ -87,6 +87,7 @@ class FormulaScreenState extends State<FormulaScreen> {
 
   // Lịch sử chung các công thức
   final List<CalculationHistoryItem> _history = [];
+  bool _historyLoaded = false;
 
   static const List<String> _quickCounts = [
     '10',
@@ -128,9 +129,15 @@ class FormulaScreenState extends State<FormulaScreen> {
   }
 
   Future<void> _loadSavedHistory() async {
-    final saved = await CalculationHistoryStorage.instance.loadAll();
+    final List<CalculationHistoryItem> saved;
+    try {
+      saved = await CalculationHistoryStorage.instance.loadAll();
+    } catch (_) {
+      return; // Lần lưu tới sẽ đọc lại trước khi ghi.
+    }
     if (!mounted) return;
     setState(() {
+      _historyLoaded = true;
       _history
         ..clear()
         ..addAll(saved);
@@ -623,15 +630,29 @@ class FormulaScreenState extends State<FormulaScreen> {
     );
   }
 
-  void _addHistory(CalculationHistoryItem item) {
+  Future<void> _addHistory(CalculationHistoryItem item) async {
     HapticFeedback.lightImpact();
+    if (!_historyLoaded) {
+      await _loadSavedHistory();
+      if (!mounted) return;
+      if (!_historyLoaded) {
+        _showHistorySaveError();
+        return;
+      }
+    }
     setState(() {
       _history.insert(0, item);
       if (_history.length > CalculationHistoryStorage.maxItems) {
         _history.removeLast();
       }
     });
-    CalculationHistoryStorage.instance.saveAll(_history);
+    try {
+      await CalculationHistoryStorage.instance.saveAll(_history);
+    } catch (_) {
+      if (mounted) _showHistorySaveError();
+      return;
+    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Đã lưu vào lịch sử tính gần đây'),
@@ -639,6 +660,48 @@ class FormulaScreenState extends State<FormulaScreen> {
         duration: Duration(seconds: 1),
       ),
     );
+  }
+
+  void _showHistorySaveError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Chưa lưu được lịch sử. Kiểm tra dung lượng trống của máy.',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _clearHistory() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Xóa hết lịch sử tính?'),
+        content: Text('${_history.length} phép tính đã lưu sẽ bị xóa.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await CalculationHistoryStorage.instance.saveAll(const []);
+      if (mounted) setState(_history.clear);
+    } catch (_) {
+      if (mounted) _showHistorySaveError();
+    }
   }
 
   void _saveYarnHistory() {
@@ -836,10 +899,7 @@ class FormulaScreenState extends State<FormulaScreen> {
             child: Text('Đã lưu gần đây', style: theme.textTheme.titleLarge),
           ),
           TextButton(
-            onPressed: () {
-              setState(_history.clear);
-              CalculationHistoryStorage.instance.saveAll(const []);
-            },
+            onPressed: _clearHistory,
             child: const Text('Xóa hết'),
           ),
         ],

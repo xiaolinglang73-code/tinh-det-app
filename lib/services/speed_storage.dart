@@ -13,7 +13,11 @@ SpeedDataset _decodeDatasetIsolate(String raw) {
   if (decoded is! Map<String, dynamic>) {
     throw const FormatException('Dữ liệu bảng tốc độ không hợp lệ.');
   }
-  return SpeedDataset.fromJson(decoded);
+  final dataset = SpeedDataset.fromJson(decoded);
+  for (final e in dataset.entries) {
+    e.warmUp();
+  }
+  return dataset;
 }
 
 String _encodeDatasetIsolate(SpeedDataset dataset) {

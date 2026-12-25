@@ -24,8 +24,8 @@ class AiResponseView extends StatelessWidget {
       fontSize: 14,
       height: 1.48,
       color: isError
-          ? (isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C))
-          : (isDark ? const Color(0xFFF3F4FB) : const Color(0xFF0E1230)),
+          ? AppTone.bad(isDark).fg
+          : AppTheme.inkOf(isDark),
     );
 
     if (isError) {
@@ -104,9 +104,7 @@ class AiResponseView extends StatelessWidget {
           ? baseStyle.copyWith(
               fontWeight: FontWeight.w700,
               color: isAdjustSection
-                  ? (isDark
-                        ? const Color(0xFFFBBF24)
-                        : const Color(0xFFB45309))
+                  ? AppTone.warn(isDark).fg
                   : baseStyle.color,
             )
           : baseStyle;
@@ -117,9 +115,7 @@ class AiResponseView extends StatelessWidget {
             text: '• ',
             style: lineBase.copyWith(
               fontWeight: FontWeight.w800,
-              color: isDark
-                  ? const Color(0xFF7CA7E8)
-                  : const Color(0xFF4C67F5),
+              color: AppTheme.primaryOf(isDark),
             ),
           ),
         );
@@ -172,7 +168,7 @@ class AiResponseView extends StatelessWidget {
             style: baseStyle.copyWith(
               fontWeight: FontWeight.w700,
               color: semanticColor ??
-                  (isDark ? AppTheme.spec.primaryDark : AppTheme.primaryBlue),
+                  (isDark ? AppTheme.spec.primaryDark : AppTheme.primaryOf(isDark)),
               backgroundColor: semanticColor != null
                   ? semanticColor.withAlpha(isDark ? 36 : 22)
                   : (isDark
@@ -234,17 +230,17 @@ class AiResponseView extends StatelessWidget {
         norm.contains('-> lech') ||
         norm.contains('xac dinh') ||
         norm.contains('nham may')) {
-      return isDark ? const Color(0xFFF87171) : const Color(0xFFD6402F);
+      return AppTone.bad(isDark).fg;
     }
     if (norm.contains('chua du ro') || norm.contains('thieu du lieu')) {
-      return isDark ? const Color(0xFFFBBF24) : const Color(0xFFB4781E);
+      return AppTone.warn(isDark).fg;
     }
     if (norm == 'khop' ||
         norm.contains('-> khop') ||
         norm.contains('hop le') ||
         norm.contains('san xuat') ||
         norm.contains('mui ten xanh')) {
-      return isDark ? const Color(0xFF34D399) : const Color(0xFF12866A);
+      return AppTone.ok(isDark).fg;
     }
     return null;
   }

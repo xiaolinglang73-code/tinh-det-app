@@ -62,6 +62,9 @@ class CalculationHistoryStorage {
     try {
       final file = await _getDataFile();
       return await SafeJsonFile.read(file, _decode) ?? [];
+    } on FileSystemException {
+      // Tạm thời không đọc được: không coi là trống, tránh ghi đè lịch sử cũ.
+      rethrow;
     } catch (_) {
       return [];
     }
@@ -79,6 +82,8 @@ class CalculationHistoryStorage {
         file,
         jsonEncode(capped.map((e) => e.toJson()).toList()),
       );
+    } on FileSystemException {
+      rethrow;
     } catch (_) {
       // Bỏ qua trong môi trường test chưa cấu hình path_provider
     }

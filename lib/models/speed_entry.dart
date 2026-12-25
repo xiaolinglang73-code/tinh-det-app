@@ -20,6 +20,9 @@ class SpeedEntry {
   final String note;
   final DateTime updatedAt;
 
+  /// Dòng Excel đã được sửa tay: nhập lại file không được ghi đè.
+  final bool isEdited;
+
   SpeedEntry({
     required this.id,
     required this.sheetName,
@@ -38,6 +41,7 @@ class SpeedEntry {
     this.minSpeed = '',
     this.note = '',
     required this.updatedAt,
+    this.isEdited = false,
   });
 
   static final RegExp _punctuationRegex = RegExp(r'[\s\-_/.,()]+');
@@ -81,6 +85,15 @@ class SpeedEntry {
     _punctuationRegex,
     '',
   );
+
+  /// Dòng do người dùng tự thêm hoặc đã sửa, không có trong file Excel.
+  bool get isManual => isEdited || id.startsWith('manual_');
+
+  /// Tính sẵn phần tốn thời gian ở isolate để lần gõ tìm đầu tiên không khựng.
+  void warmUp() {
+    compactSearch;
+    dateSortKey;
+  }
 
   static int? _parseSpeedInt(String rawSpeed) {
     final clean = rawSpeed.trim().replaceAll(',', '.');
@@ -204,15 +217,33 @@ class SpeedEntry {
     return '$base|$n';
   }
 
-  /// Gộp [incoming] vào [existing]: cùng một dòng thì lấy bản mới, còn lại giữ cả hai.
+  /// So nội dung, bỏ qua thời điểm sửa và dấu đã sửa tay.
+  bool hasSameContentAs(SpeedEntry other) {
+    Map<String, dynamic> content(SpeedEntry e) => e.toJson()
+      ..remove('updatedAt')
+      ..remove('isEdited');
+    final a = content(this);
+    final b = content(other);
+    return a.keys.every((k) => a[k] == b[k]);
+  }
+
+  /// Gộp [incoming] vào [existing]. Dòng có ở cả hai nơi thì lấy bản mới, trừ khi
+  /// [keepExisting] trả về `true` (mặc định: dòng đã sửa tay).
   static List<SpeedEntry> merge(
     List<SpeedEntry> existing,
-    List<SpeedEntry> incoming,
-  ) {
-    return <String, SpeedEntry>{
+    List<SpeedEntry> incoming, {
+    bool Function(SpeedEntry current, SpeedEntry incoming)? keepExisting,
+  }) {
+    final result = <String, SpeedEntry>{
       for (final e in withImportIds(existing)) e.id: e,
-      for (final e in withImportIds(incoming)) e.id: e,
-    }.values.toList();
+    };
+    for (final e in withImportIds(incoming)) {
+      final current = result[e.id];
+      final keep = current != null &&
+          (keepExisting?.call(current, e) ?? current.isEdited);
+      if (!keep) result[e.id] = e;
+    }
+    return result.values.toList();
   }
 
   /// So sánh hai bản ghi theo thứ tự **mới nhất đến cũ nhất**.
@@ -271,6 +302,7 @@ class SpeedEntry {
     String? minSpeed,
     String? note,
     DateTime? updatedAt,
+    bool? isEdited,
   }) {
     return SpeedEntry(
       id: id ?? this.id,
@@ -290,6 +322,7 @@ class SpeedEntry {
       minSpeed: minSpeed ?? this.minSpeed,
       note: note ?? this.note,
       updatedAt: updatedAt ?? this.updatedAt,
+      isEdited: isEdited ?? this.isEdited,
     );
   }
 
@@ -311,6 +344,7 @@ class SpeedEntry {
       'acceleration': acceleration,
       'minSpeed': minSpeed,
       'note': note,
+      if (isEdited) 'isEdited': true,
       'updatedAt': updatedAt.toIso8601String(),
     };
   }
@@ -333,6 +367,7 @@ class SpeedEntry {
       acceleration: (json['acceleration'] as String?) ?? '',
       minSpeed: (json['minSpeed'] as String?) ?? '',
       note: (json['note'] as String?) ?? '',
+      isEdited: json['isEdited'] == true,
       updatedAt:
           DateTime.tryParse((json['updatedAt'] as String?) ?? '') ??
           DateTime.now(),

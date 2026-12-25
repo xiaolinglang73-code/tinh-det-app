@@ -3,10 +3,14 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:path/path.dart' as p;
 import 'package:xml/xml_events.dart';
 
+import '../models/clearer_tech.dart';
 import '../models/speed_entry.dart';
 import '../utils/vietnamese_search.dart';
+
+part 'clearer_tech_parser.dart';
 
 /// Thông tin xem trước cực nhanh của từng sheet trong `.xlsx` mà chưa cần giải mã toàn bộ cell.
 class ExcelSheetPreview {
@@ -299,17 +303,49 @@ class SpeedExcelParser {
 
     // Dò năm chuẩn từ các ô ngày thực trong 20 dòng đầu của các sheet
     // để các sheet chỉ ghi tháng/ngày (ví dụ 31/7 và 17/8) xếp chung thứ tự mới-cũ chính xác.
-    final baseYear =
-        _inferWorkbookYear(
+    final explicitYear = _inferWorkbookYear(
+      archive: archive,
+      sheets: targetSheets,
+      styleKinds: styleKinds,
+      date1904: meta.date1904,
+    );
+
+    List<ParsedSpeedSheet> parse(int year) => _parseSheets(
           archive: archive,
           sheets: targetSheets,
+          sharedStrings: sharedStrings,
           styleKinds: styleKinds,
           date1904: meta.date1904,
-        ) ??
-        importTime.year;
+          importTime: importTime,
+          defaultYear: year,
+        );
 
+    var parsedSheets = parse(explicitYear ?? importTime.year);
+    if (explicitYear == null) {
+      // File không ghi năm mà có ngày ở tương lai: đó là file của năm trước
+      // (ví dụ tháng 1 nhập lại bảng của cả năm cũ).
+      final limit = importTime.add(const Duration(days: 45));
+      final limitKey = limit.year * 10000 + limit.month * 100 + limit.day;
+      final isLastYear = parsedSheets.any(
+        (s) => s.entries.any((e) => e.dateSortKey > limitKey),
+      );
+      if (isLastYear) parsedSheets = parse(importTime.year - 1);
+    }
+
+    return ParsedSpeedWorkbook(sheets: parsedSheets);
+  }
+
+  static List<ParsedSpeedSheet> _parseSheets({
+    required Archive archive,
+    required List<_WorkbookSheetMeta> sheets,
+    required List<String> sharedStrings,
+    required Uint8List styleKinds,
+    required bool date1904,
+    required DateTime importTime,
+    required int defaultYear,
+  }) {
     final parsedSheets = <ParsedSpeedSheet>[];
-    for (final sheetMeta in targetSheets) {
+    for (final sheetMeta in sheets) {
       if (sheetMeta.xmlPath.isEmpty) continue;
       final wsFile = _findArchiveFile(archive, sheetMeta.xmlPath);
       if (wsFile == null) continue;
@@ -322,16 +358,15 @@ class SpeedExcelParser {
         sheetName: sheetMeta.name,
         sharedStrings: sharedStrings,
         styleKinds: styleKinds,
-        date1904: meta.date1904,
+        date1904: date1904,
         importTime: importTime,
-        defaultYear: baseYear,
+        defaultYear: defaultYear,
       );
       if (parsed != null && parsed.entries.isNotEmpty) {
         parsedSheets.add(parsed);
       }
     }
-
-    return ParsedSpeedWorkbook(sheets: parsedSheets);
+    return parsedSheets;
   }
 
   static _WorkbookMeta _loadWorkbookMeta(Archive archive) {
@@ -936,6 +971,7 @@ class SpeedExcelParser {
       sheetName: state.sheetName,
       columns: columns,
       currentYear: state.currentYear,
+      defaultYear: state.defaultYear,
       lastMonth: state.lastMonth,
       lastDay: state.lastDay,
       lastMachine: state.lastMachine,
@@ -1465,6 +1501,7 @@ class SpeedExcelParser {
     required String sheetName,
     required Map<_SpeedField, int> columns,
     required int currentYear,
+    required int defaultYear,
     required String lastMonth,
     required String lastDay,
     required String lastMachine,
@@ -1510,6 +1547,13 @@ class SpeedExcelParser {
       final curM = int.tryParse(effectiveMonth.trim());
       if (prevM != null && curM != null && prevM >= 11 && curM <= 2) {
         resolvedYear = currentYear + 1;
+      } else if (prevM != null &&
+          curM != null &&
+          prevM <= 2 &&
+          curM >= 11 &&
+          currentYear > defaultYear) {
+        // Dòng tháng 12 ghi bổ sung sau khi đã sang năm mới.
+        resolvedYear = currentYear - 1;
       }
     }
 

@@ -306,36 +306,128 @@ class AiChatSession {
     return '';
   }
 
+  /// Mỗi câu trả lời có kết luận là một lần kiểm. Một cuộc trò chuyện có thể
+  /// kiểm nhiều máy nên không gộp chung thành một kết quả.
+  List<AiMachineCheck> get checks {
+    final found = <({String? machine, AiSessionVerdict verdict, DateTime at, int batch})>[];
+    String? machine;
+    var batch = 0;
+    for (final m in messages) {
+      if (m.isError) continue;
+      if (m.isUser && m.attachments.any((a) => !a.isReference)) {
+        // Bộ ảnh mới có thể là máy khác, không dùng lại số máy của lượt trước.
+        machine = null;
+        batch++;
+      }
+      machine = _machineIn(m) ?? machine;
+      if (m.isUser) continue;
+      final verdict = AiSessionVerdict.fromAiText(m.text);
+      if (verdict == AiSessionVerdict.info) continue;
+      found.add((
+        machine: machine,
+        verdict: verdict,
+        at: m.timestamp,
+        batch: batch,
+      ));
+    }
+    final fallback =
+        found.every((c) => c.machine == null) ? machineLabel : null;
+    return [
+      for (final c in found)
+        AiMachineCheck(
+          sessionId: id,
+          key: c.machine ?? fallback ?? '$id#${c.batch}',
+          machineLabel: c.machine ?? fallback,
+          verdict: c.verdict,
+          checkedAt: c.at,
+        ),
+    ];
+  }
+
+  /// Kết quả mới nhất của từng máy trong cuộc trò chuyện này.
+  List<AiMachineCheck> get latestChecks =>
+      {for (final c in checks) c.key: c}.values.toList();
+
   /// Tự động nhận diện Số máy và Kết luận Khớp/Lệch từ nội dung chat để rà soát chốt ca.
   static ({String? machineLabel, AiSessionVerdict verdict}) inferMetadata({
     required List<AiChatMessage> messages,
     String? technologyName,
   }) {
     var verdict = AiSessionVerdict.info;
-    String? machine;
+    String? fromAi;
+    String? fromUser;
+    var hasAiReply = false;
 
-    for (var i = messages.length - 1; i >= 0; i--) {
-      final msg = messages[i];
-      if (!msg.isUser && !msg.isError && verdict == AiSessionVerdict.info) {
+    for (final msg in messages.reversed) {
+      if (msg.isError) continue;
+      if (msg.isUser) {
+        fromUser ??= _machineIn(msg);
+        continue;
+      }
+      hasAiReply = true;
+      fromAi ??= _machineIn(msg);
+      if (verdict == AiSessionVerdict.info) {
         verdict = AiSessionVerdict.fromAiText(msg.text);
       }
-
-      machine ??= _extractMachineLabel(msg.text);
     }
 
-    machine ??= _extractMachineLabel(technologyName ?? '');
+    // Tên mẫu chuẩn có thể chứa số của máy khác nên chỉ dùng khi AI chưa trả lời.
+    final machine = fromAi ??
+        fromUser ??
+        (hasAiReply ? null : _extractMachineLabel(technologyName ?? ''));
     return (machineLabel: machine, verdict: verdict);
   }
 
-  static String? _extractMachineLabel(String raw) {
-    if (raw.trim().isEmpty) return null;
-    final match = RegExp(
-      r'(?:số\s*máy|so\s*may|máy|may|mc)\s*[:#-]?\s*([0-9]{1,3}[A-Za-z]?)',
-      caseSensitive: false,
-    ).firstMatch(raw);
-    if (match == null) return null;
-    final code = match.group(1)?.trim() ?? '';
-    return code.isEmpty ? null : 'Máy $code';
+  static final RegExp _machineHeading = RegExp(r'\b(?:so may|may so)\b');
+  static final RegExp _machineUnreadable = RegExp(
+    r'\b(?:khong|chua)\s+(?:doc|thay|ro|co|xac dinh|nhin)\b',
+  );
+  static const String _machineNumber =
+      r'0*(\d{1,3}[a-z]?)\b(?!\s*[-–]\s*\d|\s*(?:man|anh|dai|coc|ma|loi|vung|diem)\b)';
+  static final RegExp _numberAfterHeading =
+      RegExp(r'(?<![\w.,])(?<!\d\s*[-–]\s*)' + _machineNumber);
+  static final RegExp _inlineMachine =
+      RegExp(r'\b(?:may|mc)\s*[:#]?\s*' + _machineNumber);
+
+  /// Các dòng app tự chèn về mẫu chuẩn, có thể nhắc tới số của máy khác.
+  static final RegExp _referenceLine = RegExp(
+    r'^(?:cong nghe chuan|doi chieu cong nghe|ghi chu cong nghe|phan loai)\b',
+  );
+
+  static String? _machineIn(AiChatMessage msg) =>
+      _extractMachineLabel(msg.text, skipReferenceLines: msg.isUser);
+
+  static String? _extractMachineLabel(
+    String raw, {
+    bool skipReferenceLines = false,
+  }) {
+    final lines = raw
+        .replaceAll(RegExp(r'[*`#_]+'), '')
+        .split('\n')
+        .map(VietnameseSearch.normalize)
+        .where(
+          (l) =>
+              l.isNotEmpty &&
+              !(skipReferenceLines && _referenceLine.hasMatch(l)),
+        )
+        .toList();
+
+    String? label(RegExpMatch? m) =>
+        m == null ? null : 'Máy ${m.group(1)!.toUpperCase()}';
+
+    for (final line in lines) {
+      final heading = _machineHeading.firstMatch(line);
+      if (heading == null) continue;
+      final rest =
+          line.substring(heading.end).split(_machineUnreadable).first;
+      final found = label(_numberAfterHeading.firstMatch(rest));
+      if (found != null) return found;
+    }
+    for (final line in lines) {
+      final found = label(_inlineMachine.firstMatch(line));
+      if (found != null) return found;
+    }
+    return null;
   }
 
   static String buildTitle({
@@ -428,7 +520,9 @@ class AiChatSession {
       title: (json['title'] as String?) ?? 'Trao đổi với YIDOAN AI',
       technologyId: json['technologyId'] as String?,
       technologyName: json['technologyName'] as String?,
-      machineLabel: storedMachine ?? inferred.machineLabel,
+      machineLabel: hasAiReply
+          ? inferred.machineLabel
+          : storedMachine ?? inferred.machineLabel,
       verdict: hasAiReply
           ? inferred.verdict
           : AiSessionVerdict.fromRaw(storedVerdict),
@@ -440,6 +534,69 @@ class AiChatSession {
           DateTime.now(),
       messages: msgs,
     );
+  }
+}
+
+/// Kết quả một lần kiểm máy.
+class AiMachineCheck {
+  final String sessionId;
+
+  /// Phân biệt máy; máy không đọc được số thì tính riêng theo từng bộ ảnh.
+  final String key;
+  final String? machineLabel;
+  final AiSessionVerdict verdict;
+  final DateTime checkedAt;
+
+  const AiMachineCheck({
+    required this.sessionId,
+    required this.key,
+    required this.machineLabel,
+    required this.verdict,
+    required this.checkedAt,
+  });
+}
+
+/// Kết quả kiểm máy trong ngày, mỗi máy tính theo lần kiểm mới nhất.
+class ShiftSummary {
+  final List<AiMachineCheck> checks;
+
+  const ShiftSummary([this.checks = const []]);
+
+  factory ShiftSummary.of(List<AiChatSession> sessions, DateTime day) {
+    final all = [
+      for (final s in sessions)
+        for (final c in s.checks)
+          if (c.checkedAt.year == day.year &&
+              c.checkedAt.month == day.month &&
+              c.checkedAt.day == day.day)
+            (check: c, savedAt: s.updatedAt),
+    ];
+    final latest = <String, ({AiMachineCheck check, DateTime savedAt})>{};
+    for (final item in all) {
+      final current = latest[item.check.key];
+      if (current != null) {
+        final byTime = item.check.checkedAt.compareTo(current.check.checkedAt);
+        final isOlder = byTime < 0 ||
+            (byTime == 0 && item.savedAt.isBefore(current.savedAt));
+        if (isOlder) continue;
+      }
+      latest[item.check.key] = item;
+    }
+    return ShiftSummary([for (final e in latest.values) e.check]);
+  }
+
+  int _count(AiSessionVerdict v) => checks.where((c) => c.verdict == v).length;
+
+  int get matched => _count(AiSessionVerdict.matched);
+  int get mismatch => _count(AiSessionVerdict.mismatch);
+  int get unclear => _count(AiSessionVerdict.unclear);
+  int get total => checks.length;
+
+  String get headline {
+    if (total == 0) return 'Hôm nay chưa\nkiểm máy nào';
+    if (mismatch > 0) return 'Hôm nay còn\n$mismatch máy lệch cần chỉnh';
+    if (unclear > 0) return 'Hôm nay còn\n$unclear máy cần chụp lại';
+    return 'Hôm nay\nmáy nào cũng khớp';
   }
 }
 

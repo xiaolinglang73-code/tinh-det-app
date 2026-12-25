@@ -23,6 +23,9 @@ class VietnameseSearch {
 
     final buffer = StringBuffer();
     for (var i = 0; i < lower.length; i++) {
+      // Dấu viết tách rời (file từ máy Mac, một số bộ gõ): bỏ dấu, giữ chữ.
+      final unit = lower.codeUnitAt(i);
+      if (unit >= 0x0300 && unit <= 0x036F) continue;
       final char = lower[i];
       buffer.write(_diacriticMap[char] ?? char);
     }

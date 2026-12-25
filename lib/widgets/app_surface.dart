@@ -115,7 +115,7 @@ class AppSheetFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: isDark ? const Color(0xFF111425) : AppTheme.paper,
+      color: AppTheme.sheetOf(isDark),
       borderRadius: BorderRadius.vertical(top: Radius.circular(borderRadius)),
       clipBehavior: Clip.antiAlias,
       child: Padding(

@@ -112,10 +112,9 @@ void main() {
       updatedAt: DateTime(2026, 8, 20),
     );
 
-    final prompt = GeminiVisionService.buildComparisonPrompt(
+    final prompt = GeminiVisionService.buildPhotoPrompt(
       technology: tech,
-      referencePhotoCount: 1,
-      setupPhotoCount: 1,
+      photoCount: 1,
     );
     expect(prompt, contains('USTER Ne 30'));
     expect(prompt, contains('NSL1 20%, Tốc độ 1350'));
@@ -396,15 +395,11 @@ void main() {
     expect(GeminiVisionService.systemPrompt, contains('Cài đặt xơ màu'));
     expect(GeminiVisionService.systemPrompt, contains('CÙNG SỐ MÁY'));
 
-    final prompt = GeminiVisionService.buildOrderAndScreensPrompt(
-      orderPhotoCount: 1,
-      topScreenCount: 1,
-      bottomScreenCount: 1,
-      extraQuestion: 'Kiểm tra máy 5',
+    final prompt = GeminiVisionService.buildPhotoPrompt(
+      photoCount: 3,
+      question: 'Kiểm tra máy 5',
     );
-    expect(prompt, contains('1 ảnh Đơn/Phiếu báo (mục Sau đổi)'));
-    expect(prompt, contains('1 ảnh Màn hình TRÊN'));
-    expect(prompt, contains('1 ảnh Màn hình DƯỚI'));
+    expect(prompt, contains('3 ảnh'));
     expect(prompt, contains('Kiểm tra máy 5'));
 
     final att = AiChatAttachment.fromJson(

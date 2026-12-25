@@ -1,47 +1,6 @@
 part of 'notebook_screen.dart';
 
 /// Chip lọc chính: mục đang chọn dùng màu chữ đậm làm nền.
-class _InkChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _InkChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: AppPressable(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-          decoration: BoxDecoration(
-            color: selected ? AppTheme.inkOf(isDark) : AppTheme.fillOf(isDark),
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: selected
-                  ? (isDark ? AppTheme.night : AppTheme.paper)
-                  : AppTheme.inkOf(isDark),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _AddSheet extends StatelessWidget {
   const _AddSheet();
 
@@ -65,7 +24,7 @@ class _AddSheet extends StatelessWidget {
         children: [
           option(
             Icons.document_scanner_outlined,
-            'Thêm công nghệ',
+            'Thêm ảnh công nghệ',
             'Ảnh tờ công nghệ kèm tên để tra lại',
             const TechnologyFormScreen(),
           ),
@@ -145,10 +104,15 @@ class _TechnologyCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final placeholder = ColoredBox(
-      color: AppTheme.spec.primary,
-      child: const Center(
-        child: Icon(Icons.image_outlined, color: Colors.white, size: 28),
+      color: AppTheme.fillOf(isDark),
+      child: Center(
+        child: Icon(
+          Icons.image_outlined,
+          color: AppTheme.mutedOf(isDark),
+          size: 26,
+        ),
       ),
     );
     if (file == null) return placeholder;

@@ -1,19 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
-/// 4 bộ màu của app: mỗi bộ có một màu chủ đạo phẳng, dùng chung chỉ vàng làm điểm nhấn.
+/// 4 bộ màu của app: mỗi bộ có một màu chủ đạo phẳng. Không có tông xanh lá, đỏ,
+/// cam vì các màu đó dành riêng để báo khớp / lệch / chưa rõ.
 enum AppColorPalette {
   arcticMint,
-  emeraldFrost,
+  skyBlue,
   auroraLavender,
-  sunsetCopper;
+  steelGray;
 
   String get displayName => switch (this) {
         AppColorPalette.arcticMint => 'Xanh Coban',
-        AppColorPalette.emeraldFrost => 'Ngọc Lục Bảo',
+        AppColorPalette.skyBlue => 'Xanh Biển',
         AppColorPalette.auroraLavender => 'Tím Pha Lê',
-        AppColorPalette.sunsetCopper => 'Cam Đất',
+        AppColorPalette.steelGray => 'Xám Thép',
       };
 
+  /// Bộ màu cũ đã bỏ (Ngọc Lục Bảo, Cam Đất) trở về Xanh Coban.
   static AppColorPalette fromRaw(String? raw) {
     for (final p in AppColorPalette.values) {
       if (p.name == raw) return p;
@@ -72,9 +74,10 @@ class AppTheme {
   static const Color paper = Color(0xFFFFFFFF);
   static const Color night = Color(0xFF0B0D1A);
   static const Color fillLight = Color(0xFFF2F2F5);
-  static const Color fillDark = Color(0xFF171A2C);
+  static const Color fillDark = Color(0xFF1C2138);
+  static const Color sheetDark = Color(0xFF111425);
   static const Color lineLight = Color(0xFFDFE0E8);
-  static const Color lineDark = Color(0xFF2C3049);
+  static const Color lineDark = Color(0xFF363D5C);
 
   /// Vàng chỉ sợi: luôn đi với chữ/icon màu [ink].
   static const Color thread = Color(0xFFFFD60A);
@@ -86,6 +89,8 @@ class AppTheme {
   static const Color iosSecondaryLabelDark = Color(0xFFA9AEC8);
 
   static Color fillOf(bool isDark) => isDark ? fillDark : fillLight;
+  /// Nền bảng trượt từ dưới lên; ô bên trong dùng [fillOf].
+  static Color sheetOf(bool isDark) => isDark ? sheetDark : paper;
   static Color lineOf(bool isDark) => isDark ? lineDark : lineLight;
   static Color inkOf(bool isDark) => isDark ? iosLabelDark : iosLabelLight;
   static Color mutedOf(bool isDark) =>
@@ -100,12 +105,12 @@ class AppTheme {
     lightSelected: Color(0xFFE6EAFF),
     darkSelected: Color(0xFF222A55),
   );
-  static const AppPaletteSpec _emerald = AppPaletteSpec(
-    primary: Color(0xFF0A6B50),
-    primaryDark: Color(0xFF6FDDB8),
-    accent: Color(0xFF1B8866),
-    lightSelected: Color(0xFFDDF3EA),
-    darkSelected: Color(0xFF12362D),
+  static const AppPaletteSpec _sky = AppPaletteSpec(
+    primary: Color(0xFF0A6296),
+    primaryDark: Color(0xFF86CDF7),
+    accent: Color(0xFF1C80BC),
+    lightSelected: Color(0xFFDFF0FB),
+    darkSelected: Color(0xFF123349),
   );
   static const AppPaletteSpec _violet = AppPaletteSpec(
     primary: Color(0xFF5B3FD0),
@@ -114,24 +119,24 @@ class AppTheme {
     lightSelected: Color(0xFFECE7FF),
     darkSelected: Color(0xFF2E2656),
   );
-  static const AppPaletteSpec _copper = AppPaletteSpec(
-    primary: Color(0xFFB5430F),
-    primaryDark: Color(0xFFFFB08A),
-    accent: Color(0xFFCB5520),
-    lightSelected: Color(0xFFFDE8DD),
-    darkSelected: Color(0xFF46240F),
+  static const AppPaletteSpec _steel = AppPaletteSpec(
+    primary: Color(0xFF4A5578),
+    primaryDark: Color(0xFFC0C9E6),
+    accent: Color(0xFF6B78A0),
+    lightSelected: Color(0xFFE6E9F2),
+    darkSelected: Color(0xFF2D3550),
   );
 
   static AppPaletteSpec specFor(AppColorPalette palette) {
     switch (palette) {
       case AppColorPalette.arcticMint:
         return _cobalt;
-      case AppColorPalette.emeraldFrost:
-        return _emerald;
+      case AppColorPalette.skyBlue:
+        return _sky;
       case AppColorPalette.auroraLavender:
         return _violet;
-      case AppColorPalette.sunsetCopper:
-        return _copper;
+      case AppColorPalette.steelGray:
+        return _steel;
     }
   }
 
@@ -492,6 +497,13 @@ class FilledFieldBorder extends OutlineInputBorder {
 /// Hiệu ứng cuộn đàn hồi mượt chuẩn iOS trên mọi thiết bị.
 class IosScrollBehavior extends MaterialScrollBehavior {
   const IosScrollBehavior();
+
+  /// Kéo danh sách thì bàn phím tự ẩn.
+  @override
+  ScrollViewKeyboardDismissBehavior getKeyboardDismissBehavior(
+    BuildContext context,
+  ) =>
+      ScrollViewKeyboardDismissBehavior.onDrag;
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) {

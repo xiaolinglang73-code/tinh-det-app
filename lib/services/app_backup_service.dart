@@ -7,11 +7,13 @@ import 'package:path/path.dart' as p;
 
 import '../models/ai_chat_message.dart';
 import '../models/calculation_history.dart';
+import '../models/clearer_tech.dart';
 import '../models/note_item.dart';
 import '../models/speed_entry.dart';
 import '../models/technology_item.dart';
 import 'ai_chat_storage.dart';
 import 'calculation_history_storage.dart';
+import 'clearer_tech_storage.dart';
 import 'note_storage.dart';
 import 'speed_storage.dart';
 import 'technology_storage.dart';
@@ -23,9 +25,17 @@ class BackupPreview {
   final SpeedDataset speedDataset;
   final List<CalculationHistoryItem> calcHistory;
   final List<AiChatSession> aiChatSessions;
+
+  /// `false` khi bản sao lưu cũ chưa có mục này: khôi phục không được xóa mục
+  /// đang có trong máy.
+  final bool hasCalcHistory;
+  final bool hasAiChat;
   final Map<String, Uint8List> techImages;
   final Map<String, Uint8List> noteImages;
   final Map<String, Uint8List> aiChatImages;
+
+  /// `null` khi bản sao lưu được tạo trước khi app có kho công nghệ Excel.
+  final ClearerLibrary? clearerLibrary;
 
   const BackupPreview({
     required this.exportedAt,
@@ -34,15 +44,19 @@ class BackupPreview {
     required this.speedDataset,
     this.calcHistory = const [],
     this.aiChatSessions = const [],
+    this.hasCalcHistory = true,
+    this.hasAiChat = true,
     required this.techImages,
     required this.noteImages,
     this.aiChatImages = const {},
+    this.clearerLibrary,
   });
 
   int get techCount => technologies.length;
   int get noteCount => notes.length;
   int get speedCount => speedDataset.entries.length;
   int get calcHistoryCount => calcHistory.length;
+  int get excelTechCount => clearerLibrary?.count ?? 0;
   int get aiChatCount => aiChatSessions.length;
   int get imageCount =>
       techImages.length + noteImages.length + aiChatImages.length;
@@ -102,8 +116,11 @@ BackupPreview _inspectBackupZipBytes(Uint8List bytes) {
   final techImages = <String, Uint8List>{};
   final noteImages = <String, Uint8List>{};
   final aiChatImages = <String, Uint8List>{};
+  ClearerLibrary? clearerLibrary;
 
   var hasKnownPayload = false;
+  var hasCalcHistory = false;
+  var hasAiChat = false;
 
   for (final file in archive.files) {
     if (!file.isFile) continue;
@@ -146,6 +163,7 @@ BackupPreview _inspectBackupZipBytes(Uint8List bytes) {
     } else if (normalizedName == 'calculation_history.json') {
       final decoded = jsonDecode(utf8.decode(rawContent));
       if (decoded is List) {
+        hasCalcHistory = true;
         calcHistory = decoded
             .whereType<Map>()
             .map(
@@ -159,10 +177,18 @@ BackupPreview _inspectBackupZipBytes(Uint8List bytes) {
     } else if (normalizedName == 'ai_chat_history.json') {
       final decoded = jsonDecode(utf8.decode(rawContent));
       if (decoded is List) {
+        hasAiChat = true;
         aiChatSessions = decoded
             .whereType<Map>()
             .map((e) => AiChatSession.fromJson(Map<String, dynamic>.from(e)))
             .toList();
+        hasKnownPayload = true;
+      }
+    } else if (normalizedName == 'clearer_technologies.json') {
+      final decoded = jsonDecode(utf8.decode(rawContent));
+      if (decoded is Map) {
+        clearerLibrary =
+            ClearerLibrary.fromJson(Map<String, dynamic>.from(decoded));
         hasKnownPayload = true;
       }
     } else if (normalizedName.startsWith('tech_images/')) {
@@ -196,9 +222,12 @@ BackupPreview _inspectBackupZipBytes(Uint8List bytes) {
     speedDataset: speedDataset,
     calcHistory: calcHistory,
     aiChatSessions: aiChatSessions,
+    hasCalcHistory: hasCalcHistory,
+    hasAiChat: hasAiChat,
     techImages: techImages,
     noteImages: noteImages,
     aiChatImages: aiChatImages,
+    clearerLibrary: clearerLibrary,
   );
 }
 
@@ -216,6 +245,8 @@ class AppBackupService {
     final speedDataset = await SpeedStorage.instance.loadDataset();
     final calcHistory = await CalculationHistoryStorage.instance.loadAll();
     final aiSessions = await AiChatStorage.instance.loadAllSessions();
+
+    final clearerLibrary = await ClearerTechStorage.instance.load();
 
     final techDir = await TechnologyStorage.instance.getImagesDir();
     final noteDir = await NoteStorage.instance.getImagesDir();
@@ -277,6 +308,7 @@ class AppBackupService {
       'speed_table.json': speedDataset.toJson(),
       'calculation_history.json': calcHistory.map((e) => e.toJson()).toList(),
       'ai_chat_history.json': aiSessions.map((e) => e.toJson()).toList(),
+      'clearer_technologies.json': clearerLibrary.toJson(),
       'manifest.json': {
         'app': 'YIDOAN',
         'version': 2,
@@ -294,6 +326,18 @@ class AppBackupService {
       'json': jsonMap,
       'files': filesMap,
     });
+  }
+
+  /// Bảng có ở cả hai nơi thì giữ bản nhập sau cùng.
+  static ClearerLibrary _mergeLibraries(
+    ClearerLibrary current,
+    ClearerLibrary restored,
+  ) {
+    final importedAt = {for (final s in current.sheets) s.name: s.importedAt};
+    return current.withSheets([
+      for (final s in restored.sheets)
+        if (importedAt[s.name]?.isBefore(s.importedAt) ?? true) s,
+    ]);
   }
 
   BackupPreview inspectZipBytes(Uint8List bytes) =>
@@ -333,22 +377,33 @@ class AppBackupService {
       nextTechs = preview.technologies;
       nextNotes = preview.notes;
       nextSpeed = preview.speedDataset;
-      nextCalcHistory = preview.calcHistory;
-      nextAiSessions = preview.aiChatSessions;
+      nextCalcHistory = preview.hasCalcHistory
+          ? preview.calcHistory
+          : await CalculationHistoryStorage.instance.loadAll();
+      nextAiSessions = preview.hasAiChat
+          ? preview.aiChatSessions
+          : await AiChatStorage.instance.loadAllSessions();
     } else {
       final curTechs = await TechnologyStorage.instance.loadAll();
       final techMap = <String, TechnologyItem>{
         for (final t in curTechs) t.id: t,
       };
+      // Mục có ở cả hai nơi thì giữ bản sửa sau cùng.
       for (final t in preview.technologies) {
-        techMap[t.id] = t;
+        final current = techMap[t.id];
+        if (current == null || t.updatedAt.isAfter(current.updatedAt)) {
+          techMap[t.id] = t;
+        }
       }
       nextTechs = techMap.values.toList();
 
       final curNotes = await NoteStorage.instance.loadAll();
       final noteMap = <String, NoteItem>{for (final n in curNotes) n.id: n};
       for (final n in preview.notes) {
-        noteMap[n.id] = n;
+        final current = noteMap[n.id];
+        if (current == null || n.updatedAt.isAfter(current.updatedAt)) {
+          noteMap[n.id] = n;
+        }
       }
       nextNotes = noteMap.values.toList();
 
@@ -356,6 +411,8 @@ class AppBackupService {
       final mergedEntries = SpeedEntry.merge(
         curSpeed.entries,
         preview.speedDataset.entries,
+        keepExisting: (current, restored) =>
+            !restored.updatedAt.isAfter(current.updatedAt),
       );
       final sheetMap = <String, SpeedSheetSummary>{
         for (final s in curSpeed.sheets) s.name: s,
@@ -400,7 +457,10 @@ class AppBackupService {
         for (final s in curAi) s.id: s,
       };
       for (final s in preview.aiChatSessions) {
-        aiMap[s.id] = s;
+        final current = aiMap[s.id];
+        if (current == null || s.updatedAt.isAfter(current.updatedAt)) {
+          aiMap[s.id] = s;
+        }
       }
       nextAiSessions = aiMap.values.toList();
     }
@@ -410,6 +470,17 @@ class AppBackupService {
     await SpeedStorage.instance.saveDataset(nextSpeed);
     await CalculationHistoryStorage.instance.saveAll(nextCalcHistory);
     await AiChatStorage.instance.replaceAllSessions(nextAiSessions);
+    final restoredLibrary = preview.clearerLibrary;
+    if (restoredLibrary != null) {
+      await ClearerTechStorage.instance.save(
+        replaceExisting
+            ? restoredLibrary
+            : _mergeLibraries(
+                await ClearerTechStorage.instance.load(),
+                restoredLibrary,
+              ),
+      );
+    }
 
     return BackupRestoreResult(
       techCount: nextTechs.length,

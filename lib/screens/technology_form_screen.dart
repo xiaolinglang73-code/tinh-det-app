@@ -10,6 +10,7 @@ import '../services/technology_storage.dart';
 import '../theme/app_theme.dart';
 import '../widgets/modern_controls.dart';
 import '../widgets/photo_attachment_tile.dart';
+import '../widgets/unsaved_changes_guard.dart';
 import '../widgets/zoomable_photo_gallery.dart';
 import 'tech_camera_screen.dart';
 
@@ -69,6 +70,16 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
         }
       });
     }
+  }
+
+  bool get _isDirty {
+    final item = widget.existingItem;
+    return _nameController.text.trim() != (item?.name ?? '') ||
+        _noteController.text.trim() != (item?.note ?? '') ||
+        _newImagePaths.isNotEmpty ||
+        _retainedFileNames.length != (item?.imageFileNames.length ?? 0) ||
+        (item != null &&
+            (_selectedTag != item.tag || _isPinned != item.isPinned));
   }
 
   Future<void> _loadImagesDir() async {
@@ -220,332 +231,330 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final totalImages = _retainedFileNames.length + _newImagePaths.length;
     final cardBg = isDark ? AppTheme.night : AppTheme.paper;
-    final borderColor = isDark
-        ? const Color(0xFF2C3049)
-        : const Color(0xFFDFE0E8);
-    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 40;
+    final borderColor =
+        AppTheme.lineOf(isDark);
 
-    return AdaptivePhoneFrame(
-      child: GestureDetector(
-        onTap: () => FocusScope.of(context).unfocus(),
-        child: AmbientBackdrop(
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            appBar: AppBar(
+    return UnsavedChangesGuard(
+      watch: [_nameController, _noteController],
+      isDirty: () => _isDirty,
+      child: AdaptivePhoneFrame(
+        child: GestureDetector(
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: AmbientBackdrop(
+            child: Scaffold(
               backgroundColor: Colors.transparent,
-              title: Text(
-                _isEditing ? 'Sửa công nghệ' : 'Lưu công nghệ mới',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              actions: [
-                IconButton(
-                  tooltip: _isPinned ? 'Bỏ ghim ưu tiên' : 'Ghim lên đầu',
-                  onPressed: () {
-                    setState(() {
-                      _isPinned = !_isPinned;
-                    });
-                  },
-                  icon: Icon(
-                    _isPinned ? Icons.star_rounded : Icons.star_border_rounded,
-                    color: _isPinned ? AppTheme.amberAccent : null,
-                    size: 24,
+              appBar: AppBar(
+                backgroundColor: Colors.transparent,
+                title: Text(
+                  _isEditing ? 'Sửa công nghệ' : 'Lưu công nghệ mới',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(width: 4),
-              ],
-            ),
-            body: Stack(
-              children: [
-                Form(
-                  key: _formKey,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-                children: [
-                  // KHỐI 1: Dải ảnh công nghệ gọn gàng (Compact Filmstrip)
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: cardBg,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: borderColor),
+                actions: [
+                  IconButton(
+                    tooltip: _isPinned ? 'Bỏ ghim ưu tiên' : 'Ghim lên đầu',
+                    onPressed: () {
+                      setState(() {
+                        _isPinned = !_isPinned;
+                      });
+                    },
+                    icon: Icon(
+                      _isPinned
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      color: _isPinned ? AppTheme.amberAccent : null,
+                      size: 24,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ),
+              body: Stack(
+                children: [
+                  Form(
+                    key: _formKey,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Row(
+                        // KHỐI 1: Dải ảnh công nghệ gọn gàng (Compact Filmstrip)
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(6),
-                                    decoration: BoxDecoration(
-                                      gradient: AppTheme.techGradient,
-                                      borderRadius: BorderRadius.circular(9),
-                                    ),
-                                    child: const Icon(
-                                      Icons.photo_camera_rounded,
-                                      color: Colors.white,
-                                      size: 15,
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(6),
+                                          decoration: BoxDecoration(
+                                            gradient: AppTheme.techGradient,
+                                            borderRadius:
+                                                BorderRadius.circular(9),
+                                          ),
+                                          child: const Icon(
+                                            Icons.photo_camera_rounded,
+                                            color: Colors.white,
+                                            size: 15,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            'Ảnh công nghệ',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  Flexible(
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: totalImages > 0
+                                          ? AppTheme.violetAccent.withAlpha(32)
+                                          : AppTheme.fillOf(isDark),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
                                     child: Text(
-                                      'Ảnh công nghệ',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style:
-                                          theme.textTheme.titleSmall?.copyWith(
+                                      totalImages == 0
+                                          ? 'Chưa có ảnh'
+                                          : '$totalImages ảnh đã chọn',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
+                                        color: totalImages > 0
+                                            ? AppTheme.violetAccent
+                                            : colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: totalImages > 0
-                                    ? AppTheme.violetAccent.withAlpha(32)
-                                    : (isDark
-                                        ? const Color(0xFF1E293B)
-                                        : const Color(0xFFF2F2F5)),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                totalImages == 0
-                                    ? 'Chưa có ảnh'
-                                    : '$totalImages ảnh đã chọn',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: totalImages > 0
-                                      ? AppTheme.violetAccent
-                                      : colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
+                              const SizedBox(height: 12),
+                              if (totalImages == 0)
+                                // Khung chụp/chọn gọn đẹp khi chưa có ảnh
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _CompactMediaTrigger(
+                                        icon: Icons.camera_alt_rounded,
+                                        title: 'Mở Camera chụp',
+                                        subtitle: 'Xin quyền & chụp ngay',
+                                        isPrimary: true,
+                                        onTap:
+                                            _isSaving ? null : _openInAppCamera,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: _CompactMediaTrigger(
+                                        icon: Icons.photo_library_rounded,
+                                        title: 'Chọn thư viện',
+                                        subtitle: 'Chọn 1 hoặc nhiều ảnh',
+                                        isPrimary: false,
+                                        onTap:
+                                            _isSaving ? null : _pickFromGallery,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              else
+                                // Khi đã có ảnh: hiển thị dải cuộn ngang cực gọn (cao 104px)
+                                SizedBox(
+                                  height: 104,
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: totalImages + 2,
+                                    separatorBuilder: (context, index) =>
+                                        const SizedBox(width: 9),
+                                    itemBuilder: (context, index) {
+                                      if (index == 0) {
+                                        return _MiniAddPhotoTile(
+                                          icon: Icons.camera_alt_rounded,
+                                          label: 'Chụp thêm',
+                                          isAccent: true,
+                                          onTap: _openInAppCamera,
+                                        );
+                                      }
+                                      if (index == 1) {
+                                        return _MiniAddPhotoTile(
+                                          icon:
+                                              Icons.add_photo_alternate_rounded,
+                                          label: 'Thư viện',
+                                          isAccent: false,
+                                          onTap: _pickFromGallery,
+                                        );
+                                      }
 
-                        if (totalImages == 0)
-                          // Khung chụp/chọn gọn đẹp khi chưa có ảnh
-                          Row(
+                                      final imgIdx = index - 2;
+                                      final isExisting =
+                                          imgIdx < _retainedFileNames.length;
+                                      File? file;
+                                      if (isExisting && _imagesDir != null) {
+                                        file = File(
+                                          '${_imagesDir!.path}${Platform.pathSeparator}${_retainedFileNames[imgIdx]}',
+                                        );
+                                      } else if (!isExisting) {
+                                        file = File(
+                                          _newImagePaths[imgIdx -
+                                              _retainedFileNames.length],
+                                        );
+                                      }
+
+                                      return PhotoAttachmentTile(
+                                        file: file,
+                                        size: 104,
+                                        borderRadius: 16,
+                                        badgeLabel: imgIdx == 0 ? 'Bìa' : null,
+                                        onTap: () => _openPreview(imgIdx),
+                                        onRemove: () {
+                                          HapticFeedback.selectionClick();
+                                          setState(() {
+                                            if (isExisting) {
+                                              _retainedFileNames
+                                                  .removeAt(imgIdx);
+                                            } else {
+                                              _newImagePaths.removeAt(
+                                                imgIdx -
+                                                    _retainedFileNames.length,
+                                              );
+                                            }
+                                          });
+                                        },
+                                      );
+                                    },
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 14),
+
+                        // KHỐI 2: Thông tin tên, nhãn phân loại & ghi chú trong 1 thẻ gọn
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: _CompactMediaTrigger(
-                                  icon: Icons.camera_alt_rounded,
-                                  title: 'Mở Camera chụp',
-                                  subtitle: 'Xin quyền & chụp ngay',
-                                  isPrimary: true,
-                                  onTap: _isSaving ? null : _openInAppCamera,
+                              TextFormField(
+                                controller: _nameController,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
+                                textInputAction: TextInputAction.next,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Tên / Mã công nghệ *',
+                                  hintText:
+                                      'VD: CN-01, Ne 40 Cotton, Chạy bông kết...',
+                                  prefixIcon:
+                                      Icon(Icons.bookmark_outline_rounded),
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Nhập tên công nghệ để gõ tìm ra ảnh ngay';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                'Phân loại nhanh (chạm để chọn):',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _CompactMediaTrigger(
-                                  icon: Icons.photo_library_rounded,
-                                  title: 'Chọn thư viện',
-                                  subtitle: 'Chọn 1 hoặc nhiều ảnh',
-                                  isPrimary: false,
-                                  onTap: _isSaving ? null : _pickFromGallery,
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 7,
+                                runSpacing: 7,
+                                children: TechnologyFormScreen.presetTags
+                                    .map((tagName) {
+                                  final selected = _selectedTag == tagName;
+                                  return QuickValuePill(
+                                    label: tagName,
+                                    selected: selected,
+                                    activeGradient: AppTheme.techGradient,
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedTag = selected ? '' : tagName;
+                                      });
+                                    },
+                                  );
+                                }).toList(),
+                              ),
+                              const SizedBox(height: 14),
+                              TextFormField(
+                                controller: _noteController,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
+                                maxLines: 3,
+                                minLines: 2,
+                                style: const TextStyle(fontSize: 14.5),
+                                decoration: const InputDecoration(
+                                  labelText: 'Ghi chú ngắn (tùy chọn)',
+                                  hintText:
+                                      'Số máy, chỉ số, tốc độ, lưu ý ca...',
+                                  alignLabelWithHint: true,
+                                  prefixIcon: Padding(
+                                    padding: EdgeInsets.only(bottom: 18),
+                                    child: Icon(Icons.notes_rounded),
+                                  ),
                                 ),
                               ),
                             ],
-                          )
-                        else
-                          // Khi đã có ảnh: hiển thị dải cuộn ngang cực gọn (cao 104px)
-                          SizedBox(
-                            height: 104,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: totalImages + 2,
-                              separatorBuilder: (context, index) =>
-                                  const SizedBox(width: 9),
-                              itemBuilder: (context, index) {
-                                if (index == 0) {
-                                  return _MiniAddPhotoTile(
-                                    icon: Icons.camera_alt_rounded,
-                                    label: 'Chụp thêm',
-                                    isAccent: true,
-                                    onTap: _openInAppCamera,
-                                  );
-                                }
-                                if (index == 1) {
-                                  return _MiniAddPhotoTile(
-                                    icon: Icons.add_photo_alternate_rounded,
-                                    label: 'Thư viện',
-                                    isAccent: false,
-                                    onTap: _pickFromGallery,
-                                  );
-                                }
-
-                                final imgIdx = index - 2;
-                                final isExisting =
-                                    imgIdx < _retainedFileNames.length;
-                                File? file;
-                                if (isExisting && _imagesDir != null) {
-                                  file = File(
-                                    '${_imagesDir!.path}${Platform.pathSeparator}${_retainedFileNames[imgIdx]}',
-                                  );
-                                } else if (!isExisting) {
-                                  file = File(
-                                    _newImagePaths[
-                                        imgIdx - _retainedFileNames.length],
-                                  );
-                                }
-
-                                return PhotoAttachmentTile(
-                                  file: file,
-                                  size: 104,
-                                  borderRadius: 16,
-                                  badgeLabel: imgIdx == 0 ? 'Bìa' : null,
-                                  onTap: () => _openPreview(imgIdx),
-                                  onRemove: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() {
-                                      if (isExisting) {
-                                        _retainedFileNames.removeAt(imgIdx);
-                                      } else {
-                                        _newImagePaths.removeAt(
-                                          imgIdx - _retainedFileNames.length,
-                                        );
-                                      }
-                                    });
-                                  },
-                                );
-                              },
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  // KHỐI 2: Thông tin tên, nhãn phân loại & ghi chú trong 1 thẻ gọn
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: cardBg,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        TextFormField(
-                          controller: _nameController,
-                          textCapitalization: TextCapitalization.sentences,
-                          textInputAction: TextInputAction.next,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Tên / Mã công nghệ *',
-                            hintText: 'VD: CN-01, Ne 40 Cotton, Chạy bông kết...',
-                            prefixIcon: Icon(Icons.bookmark_outline_rounded),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Nhập tên công nghệ để gõ tìm ra ảnh ngay';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-
-                        Text(
-                          'Phân loại nhanh (chạm để chọn):',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 7,
-                          runSpacing: 7,
-                          children:
-                              TechnologyFormScreen.presetTags.map((tagName) {
-                            final selected = _selectedTag == tagName;
-                            return QuickValuePill(
-                              label: tagName,
-                              selected: selected,
-                              activeGradient: AppTheme.techGradient,
-                              onTap: () {
-                                setState(() {
-                                  _selectedTag = selected ? '' : tagName;
-                                });
-                              },
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 14),
 
-                        TextFormField(
-                          controller: _noteController,
-                          textCapitalization: TextCapitalization.sentences,
-                          maxLines: 3,
-                          minLines: 2,
-                          style: const TextStyle(fontSize: 14.5),
-                          decoration: const InputDecoration(
-                            labelText: 'Ghi chú ngắn (tùy chọn)',
-                            hintText: 'Số máy, chỉ số, tốc độ, lưu ý ca...',
-                            alignLabelWithHint: true,
-                            prefixIcon: Padding(
-                              padding: EdgeInsets.only(bottom: 18),
-                              child: Icon(Icons.notes_rounded),
-                            ),
+                        const SizedBox(height: 18),
+
+                        // Nút Lưu nổi bật
+                        SizedBox(
+                          width: double.infinity,
+                          child: GradientPillButton(
+                            label: _isSaving
+                                ? 'Đang lưu...'
+                                : (_isEditing
+                                    ? 'Cập nhật công nghệ'
+                                    : 'Lưu công nghệ${totalImages > 0 ? " ($totalImages ảnh)" : ""}'),
+                            icon: Icons.check_circle_outline_rounded,
+                            gradient: AppTheme.techGradient,
+                            onPressed: _isSaving ? null : _save,
                           ),
                         ),
                       ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // Nút Lưu nổi bật
-                  SizedBox(
-                    width: double.infinity,
-                    child: GradientPillButton(
-                      label: _isSaving
-                          ? 'Đang lưu...'
-                          : (_isEditing
-                              ? 'Cập nhật công nghệ'
-                              : 'Lưu công nghệ${totalImages > 0 ? " ($totalImages ảnh)" : ""}'),
-                      icon: Icons.check_circle_outline_rounded,
-                      gradient: AppTheme.techGradient,
-                      onPressed: _isSaving ? null : _save,
                     ),
                   ),
                 ],
               ),
-            ),
-                if (isKeyboardOpen)
-                  Positioned(
-                    right: 14,
-                    bottom: 10,
-                    child: GradientPillButton(
-                      label: 'Xong',
-                      icon: Icons.keyboard_hide_rounded,
-                      gradient: AppTheme.techGradient,
-                      compact: true,
-                      onPressed: () => FocusScope.of(context).unfocus(),
-                    ),
-                  ),
-              ],
             ),
           ),
         ),
@@ -578,13 +587,13 @@ class _CompactMediaTrigger extends StatelessWidget {
         gradient: isPrimary ? AppTheme.techGradient : null,
         color: isPrimary
             ? null
-            : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF2F2F5)),
+            : AppTheme.fillOf(isDark),
         borderRadius: BorderRadius.circular(16),
         border: isPrimary
             ? null
             : Border.all(
                 color:
-                    isDark ? const Color(0xFF0E1230) : const Color(0xFFF3F4FB),
+                    AppTheme.lineOf(isDark),
               ),
       ),
       child: Material(
@@ -603,9 +612,7 @@ class _CompactMediaTrigger extends StatelessWidget {
                   size: 22,
                   color: isPrimary
                       ? Colors.white
-                      : (isDark
-                          ? const Color(0xFFC4B5FD)
-                          : AppTheme.violetAccent),
+                      : (AppTheme.primaryOf(isDark)),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -617,7 +624,7 @@ class _CompactMediaTrigger extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     color: isPrimary
                         ? Colors.white
-                        : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                        : AppTheme.inkOf(isDark),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -628,10 +635,8 @@ class _CompactMediaTrigger extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     color: isPrimary
-                        ? const Color(0xFFF3E8FF)
-                        : (isDark
-                            ? const Color(0xFF8A90AB)
-                            : const Color(0xFF565B74)),
+                        ? Colors.white70
+                        : AppTheme.mutedOf(isDark),
                   ),
                 ),
               ],
@@ -669,14 +674,12 @@ class _MiniAddPhotoTile extends StatelessWidget {
           gradient: isAccent ? AppTheme.techGradient : null,
           color: isAccent
               ? null
-              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF2F2F5)),
+              : AppTheme.fillOf(isDark),
           borderRadius: BorderRadius.circular(16),
           border: isAccent
               ? null
               : Border.all(
-                  color: isDark
-                      ? const Color(0xFF0E1230)
-                      : const Color(0xFFF3F4FB),
+                  color: AppTheme.lineOf(isDark),
                 ),
         ),
         child: Column(
@@ -687,9 +690,7 @@ class _MiniAddPhotoTile extends StatelessWidget {
               size: 22,
               color: isAccent
                   ? Colors.white
-                  : (isDark
-                        ? Color.lerp(AppTheme.violetAccent, Colors.white, 0.45)
-                        : AppTheme.violetAccent),
+                  : (AppTheme.primaryOf(isDark)),
             ),
             const SizedBox(height: 6),
             Text(
@@ -700,9 +701,7 @@ class _MiniAddPhotoTile extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 color: isAccent
                     ? Colors.white
-                    : (isDark
-                        ? const Color(0xFFF3F4FB)
-                        : const Color(0xFF0E1230)),
+                    : AppTheme.inkOf(isDark),
               ),
             ),
           ],

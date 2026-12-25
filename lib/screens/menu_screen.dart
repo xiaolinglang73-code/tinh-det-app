@@ -8,58 +8,17 @@ import '../services/app_preferences_storage.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_surface.dart';
 
-/// Kết quả kiểm máy trong ngày, mỗi máy tính theo lần kiểm mới nhất.
-class ShiftSummary {
-  final int matched;
-  final int mismatch;
-  final int unclear;
-
-  const ShiftSummary({
-    this.matched = 0,
-    this.mismatch = 0,
-    this.unclear = 0,
-  });
-
-  int get total => matched + mismatch + unclear;
-
-  factory ShiftSummary.of(List<AiChatSession> sessions, DateTime day) {
-    final today = sessions
-        .where(
-          (s) =>
-              s.verdict != AiSessionVerdict.info &&
-              s.updatedAt.year == day.year &&
-              s.updatedAt.month == day.month &&
-              s.updatedAt.day == day.day,
-        )
-        .toList()
-      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
-    final latest = <String, AiSessionVerdict>{
-      for (final s in today) s.machineLabel ?? s.id: s.verdict,
-    };
-    int count(AiSessionVerdict v) => latest.values.where((e) => e == v).length;
-    return ShiftSummary(
-      matched: count(AiSessionVerdict.matched),
-      mismatch: count(AiSessionVerdict.mismatch),
-      unclear: count(AiSessionVerdict.unclear),
-    );
-  }
-
-  String get headline {
-    if (total == 0) return 'Hôm nay chưa\nkiểm máy nào';
-    if (mismatch > 0) return 'Hôm nay còn\n$mismatch máy lệch cần chỉnh';
-    if (unclear > 0) return 'Hôm nay còn\n$unclear máy cần chụp lại';
-    return 'Hôm nay\nmáy nào cũng khớp';
-  }
-}
-
 /// Trang chủ: tình hình kiểm máy trong ngày, công thức hay dùng, phép tính gần nhất.
 class MenuScreen extends StatelessWidget {
   final List<AiChatSession> sessions;
   final List<CalculationHistoryItem> history;
   final ValueChanged<String> onSelectFormula;
   final VoidCallback onOpenAllFormulas;
-  final VoidCallback onOpenAi;
+
+  /// Mở lịch sử kiểm máy hôm nay, lọc theo kết quả vừa bấm.
+  final ValueChanged<AiSessionVerdict> onOpenChecks;
   final VoidCallback onSearchSpeed;
+  final VoidCallback onStartCheck;
   final VoidCallback? onOpenBackup;
 
   const MenuScreen({
@@ -68,8 +27,9 @@ class MenuScreen extends StatelessWidget {
     this.history = const [],
     required this.onSelectFormula,
     required this.onOpenAllFormulas,
-    required this.onOpenAi,
+    required this.onOpenChecks,
     required this.onSearchSpeed,
+    required this.onStartCheck,
     this.onOpenBackup,
   });
 
@@ -129,6 +89,8 @@ class MenuScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _StartCheckButton(onTap: onStartCheck),
+                  const SizedBox(height: 18),
                   _SectionTitle(
                     title: 'Đã kiểm hôm nay',
                     trailing: Text(
@@ -143,7 +105,8 @@ class MenuScreen extends StatelessWidget {
                         label: 'Khớp',
                         icon: Icons.check_rounded,
                         tone: AppTone.ok(isDark),
-                        onTap: onOpenAi,
+                        onTap: () =>
+                            onOpenChecks(AiSessionVerdict.matched),
                       ),
                       const SizedBox(width: 8),
                       _VerdictStat(
@@ -151,7 +114,8 @@ class MenuScreen extends StatelessWidget {
                         label: 'Có lệch',
                         icon: Icons.close_rounded,
                         tone: AppTone.bad(isDark),
-                        onTap: onOpenAi,
+                        onTap: () =>
+                            onOpenChecks(AiSessionVerdict.mismatch),
                       ),
                       const SizedBox(width: 8),
                       _VerdictStat(
@@ -159,7 +123,8 @@ class MenuScreen extends StatelessWidget {
                         label: 'Chưa rõ',
                         icon: Icons.priority_high_rounded,
                         tone: AppTone.warn(isDark),
-                        onTap: onOpenAi,
+                        onTap: () =>
+                            onOpenChecks(AiSessionVerdict.unclear),
                       ),
                     ],
                   ),
@@ -382,6 +347,61 @@ class _SectionTitle extends StatelessWidget {
           ),
           trailing,
         ],
+      ),
+    );
+  }
+}
+
+/// Việc chính của app. Màu vàng chỉ dành cho nút chụp ảnh kiểm máy.
+class _StartCheckButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _StartCheckButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: AppPressable(
+        key: const ValueKey('start_check_button'),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+          decoration: BoxDecoration(
+            color: AppTheme.thread,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: const Row(
+            children: [
+              Icon(
+                Icons.photo_camera_outlined,
+                color: AppTheme.ink,
+                size: 26,
+              ),
+              SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Kiểm máy bằng ảnh',
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                    Text(
+                      'Chụp Đơn và màn hình máy, AI tự so',
+                      style: TextStyle(fontSize: 13, color: AppTheme.ink),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: AppTheme.ink),
+            ],
+          ),
+        ),
       ),
     );
   }

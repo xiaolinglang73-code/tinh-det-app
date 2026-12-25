@@ -61,6 +61,7 @@ class _SpeedTableRow extends StatelessWidget {
       if (entry.group.isNotEmpty) 'cọc ${entry.group}',
       if (entry.acceleration.isNotEmpty) 'TT ${entry.acceleration}',
       if (showSheetTag && entry.sheetName.isNotEmpty) entry.sheetName,
+      if (entry.isEdited) 'đã sửa tay',
     ].join(', ');
 
     return GestureDetector(
@@ -122,16 +123,18 @@ class _SpeedTableRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    entry.speed.isNotEmpty ? entry.speed : '—',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 21,
-                      height: 1.2,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: tabular,
-                      color: AppTheme.inkOf(isDark),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entry.speed.isNotEmpty ? entry.speed : '—',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 21,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: tabular,
+                        color: AppTheme.inkOf(isDark),
+                      ),
                     ),
                   ),
                   if (entry.minSpeed.isNotEmpty)
@@ -229,14 +232,12 @@ class _PickerPillButton extends StatelessWidget {
           gradient: selected ? AppTheme.speedGradient : null,
           color: selected
               ? null
-              : (isDark ? const Color(0xFF171A2C) : const Color(0xFFF2F2F5)),
+              : AppTheme.fillOf(isDark),
           borderRadius: BorderRadius.circular(14),
           border: selected
               ? null
               : Border.all(
-                  color: isDark
-                      ? const Color(0xFF2C3049)
-                      : const Color(0xFFDFE0E8),
+                  color: AppTheme.lineOf(isDark),
                 ),
         ),
         child: Text(
@@ -246,7 +247,7 @@ class _PickerPillButton extends StatelessWidget {
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected
                 ? Colors.white
-                : (isDark ? Colors.white : const Color(0xFF0E1230)),
+                : AppTheme.inkOf(isDark),
           ),
         ),
       ),
@@ -296,10 +297,10 @@ class _SpeedEntryCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF171A2C) : Colors.white,
+          color: isDark ? AppTheme.fillDark : AppTheme.paper,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? const Color(0xFF2C3049) : const Color(0xFFDFE0E8),
+            color: AppTheme.lineOf(isDark),
             width: 0.9,
           ),
         ),
@@ -315,15 +316,17 @@ class _SpeedEntryCard extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    entry.speed.isNotEmpty ? entry.speed : '—',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: accent,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      entry.speed.isNotEmpty ? entry.speed : '—',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: accent,
+                      ),
                     ),
                   ),
                   Text(
@@ -365,9 +368,7 @@ class _SpeedEntryCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: isDark
-                                ? const Color(0xFFF3F4FB)
-                                : const Color(0xFF565B74),
+                            color: AppTheme.mutedOf(isDark),
                           ),
                         ),
                       ],
@@ -381,9 +382,7 @@ class _SpeedEntryCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark
-                            ? const Color(0xFF8A90AB)
-                            : const Color(0xFF565B74),
+                        color: AppTheme.mutedOf(isDark),
                       ),
                     ),
                   ],

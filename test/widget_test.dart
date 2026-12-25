@@ -9,7 +9,6 @@ import 'package:det_app/models/speed_entry.dart';
 import 'package:det_app/models/technology_item.dart';
 import 'package:det_app/screens/ai_chat_screen.dart';
 import 'package:det_app/screens/home_screen.dart';
-import 'package:det_app/screens/menu_screen.dart';
 import 'package:det_app/screens/notebook_screen.dart';
 import 'package:det_app/screens/speed_table_screen.dart';
 import 'package:det_app/screens/technology_detail_screen.dart';
@@ -212,7 +211,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text('Hay dùng'), findsOneWidget);
-    for (final tab in ['Tính', 'Kiểm máy', 'Sổ tay', 'Tốc độ', 'Trang chủ']) {
+    for (final tab in [
+      'Tính', 'Kiểm máy', 'Công nghệ', 'Sổ tay', 'Tốc độ', 'Trang chủ', //
+    ]) {
       await tapDock(tester, tab);
       expect(tester.takeException(), isNull, reason: tab);
     }
@@ -231,7 +232,7 @@ void main() {
     await tapDock(tester, 'Sổ tay');
     await tester.tap(find.byKey(const ValueKey('notebook_add_button')));
     await settle(tester);
-    await tester.tap(find.text('Thêm công nghệ'));
+    await tester.tap(find.text('Thêm ảnh công nghệ'));
     await settle(tester);
 
     expect(find.text('Lưu công nghệ mới'), findsOneWidget);
@@ -451,14 +452,21 @@ void main() {
     expect(find.text('Bàn giao ca 2'), findsOneWidget);
     await tester.enterText(search, '');
 
-    await tester.tap(find.text('Công nghệ'));
+    await tester.tap(find.text('Ảnh CN'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Bàn giao ca 2'), findsNothing);
 
-    // Dạng danh sách: jc5 (mới hơn) đứng trên a, bật Tên A–Z thì ngược lại
-    await tester.tap(find.byKey(const ValueKey('notebook_view_toggle')));
-    await tester.pump(const Duration(milliseconds: 200));
+    // Mặc định dạng danh sách, bấm nút thì sang lưới rồi về lại
     double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('jc5'), lessThan(top('a')));
+    final toggle = find.byKey(const ValueKey('notebook_view_toggle'));
+    await tester.tap(toggle);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(top('jc5'), top('a'));
+    await tester.tap(toggle);
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // jc5 (mới hơn) đứng trên a, bật Tên A–Z thì ngược lại
     expect(top('jc5'), lessThan(top('a')));
     await tester.tap(find.text('Tên A–Z'));
     await tester.pump(const Duration(milliseconds: 200));
@@ -1323,10 +1331,10 @@ void main() {
     await tapDock(tester, 'Kiểm máy');
     await settle(tester);
     expect(find.byKey(const ValueKey('ai_input_field')), findsOneWidget);
-    expect(find.byKey(const ValueKey('slot_order_photo')), findsOneWidget);
+    expect(find.byKey(const ValueKey('slot_order_photo')), findsNothing);
   });
 
-  testWidgets('AiChatScreen hỗ trợ gắn Đơn, Màn hình TRÊN & DƯỚI để đối chiếu đồng bộ',
+  testWidgets('AiChatScreen gửi chung nhiều ảnh, AI tự nhận loại ảnh',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -1374,37 +1382,30 @@ void main() {
       const MaterialApp(
         home: AiChatScreen(
           initialAvailableTechnologies: [],
-          initialPendingOrderPaths: ['order_5.jpg'],
-          initialPendingTopScreenPaths: ['top_5.jpg'],
-          initialPendingBottomScreenPaths: ['bottom_5.jpg'],
+          initialPendingSetupPaths: ['a.jpg', 'b.jpg', 'c.jpg'],
         ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 150));
 
-    expect(find.byKey(const ValueKey('slot_order_photo')), findsOneWidget);
-    expect(find.byKey(const ValueKey('slot_top_screen')), findsOneWidget);
-    expect(find.byKey(const ValueKey('slot_bottom_screen')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('quick_compare_order_button')),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.byKey(const ValueKey('quick_compare_order_button')));
+    expect(find.text('3 ảnh, bấm gửi để AI tự xem'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ai_send_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Đơn'), findsWidgets);
-    expect(find.text('Trên'), findsOneWidget);
-    expect(find.text('Dưới'), findsOneWidget);
+    expect(find.text('Xem và kiểm tra 3 ảnh vừa gửi.'), findsOneWidget);
     expect(find.text('Khớp'), findsOneWidget);
 
     final parts = ((capturedJson?['contents'] as List).first as Map)['parts']
         as List;
     // Prompt text + 3 cặp [nhãn text, inline_data] = 7 parts
     expect(parts.length, 7);
-    expect((parts[1] as Map)['text'], contains('ĐƠN / PHIẾU BÁO'));
-    expect((parts[3] as Map)['text'], contains('PHÍA TRÊN'));
-    expect((parts[5] as Map)['text'], contains('PHÍA DƯỚI'));
+    for (final (i, part) in [1, 3, 5].indexed) {
+      expect((parts[part] as Map)['text'], '[ẢNH CHỤP #${i + 1}]');
+    }
+    expect(
+      jsonEncode(capturedJson!['systemInstruction']),
+      contains('TỰ NHẬN DIỆN TỪNG ẢNH'),
+    );
   });
 
   testWidgets('AiResponseView làm sạch Markdown, Lịch sử chat có Chốt ca theo Máy & Menu đổi nền Sáng/Tối',
@@ -1491,8 +1492,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ai_history_button')));
     await settle(tester);
     expect(find.textContaining('Chốt ca hôm nay: 1 lượt • 1 Khớp'), findsOneWidget);
-    expect(find.text('Máy 5'), findsOneWidget);
-    expect(find.text('KHỚP'), findsOneWidget);
+    expect(find.text('Máy 5 KHỚP'), findsOneWidget);
   });
 
   testWidgets('Giao diện mặc định Xanh Coban và Cài đặt đổi được giữa 4 tông màu không tràn',
@@ -1523,17 +1523,17 @@ void main() {
 
     expect(find.text('Sao lưu & khôi phục'), findsOneWidget);
     expect(find.text('Xanh Coban'), findsOneWidget);
-    expect(find.text('Ngọc Lục Bảo'), findsOneWidget);
+    expect(find.text('Xanh Biển'), findsOneWidget);
     expect(find.text('Tím Pha Lê'), findsOneWidget);
-    expect(find.text('Cam Đất'), findsOneWidget);
+    expect(find.text('Xám Thép'), findsOneWidget);
 
-    await tester.tap(find.text('Ngọc Lục Bảo'));
+    await tester.tap(find.text('Xanh Biển'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(AppTheme.currentPalette, AppColorPalette.emeraldFrost);
+    expect(AppTheme.currentPalette, AppColorPalette.skyBlue);
     expect(
       AppPreferencesStorage.instance.paletteNotifier.value,
-      AppColorPalette.emeraldFrost,
+      AppColorPalette.skyBlue,
     );
 
     await tester.tap(find.text('Tím Pha Lê'));
@@ -1686,7 +1686,7 @@ void main() {
         home: AiChatScreen(
           key: ValueKey('ai_chat_pending_order'),
           initialAvailableTechnologies: [],
-          initialPendingOrderPaths: ['order_check.jpg'],
+          initialPendingSetupPaths: ['order_check.jpg'],
         ),
       ),
     );
@@ -1700,7 +1700,7 @@ void main() {
           initialTechnology: tech,
           initialTechImagesDir: Directory.systemTemp,
           initialAvailableTechnologies: [tech],
-          initialPendingOrderPaths: const ['order_new.jpg'],
+          initialPendingSetupPaths: const ['order_new.jpg'],
         ),
       ),
     );
@@ -1709,7 +1709,7 @@ void main() {
     expect(find.text('Ảnh chuẩn 4'), findsOneWidget);
 
     // Lượt 1: gửi mặc định (3 ảnh chuẩn + 1 ảnh Đơn)
-    await tester.tap(find.byKey(const ValueKey('quick_compare_order_button')));
+    await tester.tap(find.byKey(const ValueKey('ai_send_button')));
     await tester.pumpAndSettle();
     expect(sentBodies.length, 1);
 
@@ -1827,5 +1827,108 @@ void main() {
     expect(row('Khớp, không lệch').isMatch, isTrue);
     expect(row('Ảnh mờ, cần chụp lại').isMatch, isNull);
     expect(SpindleRangeCheck.tryParse('- Dải cọc 1-30: Khớp'), isNull);
+  });
+
+  testWidgets('Bàn phím ở ô tìm tốc độ đóng được bằng nút Xong, kéo danh sách và chạm ra ngoài',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+    SpeedStorage.instance.setMemoryStoreForTest(enabled: true);
+    await SpeedStorage.instance.saveDataset(
+      SpeedDataset(
+        entries: [
+          for (var i = 0; i < 40; i++)
+            SpeedEntry(
+              id: 'k$i',
+              sheetName: 'tốc độ',
+              rowOrder: i,
+              machine: '${i + 1}',
+              productCode: 'MA-$i',
+              speed: '1350',
+              updatedAt: DateTime(2026),
+            ),
+        ],
+      ),
+    );
+    addTearDown(() {
+      SpeedStorage.instance.setMemoryStoreForTest(enabled: false);
+      tester.view.reset();
+    });
+
+    await tester.pumpWidget(const DetApp(showSplash: false));
+    await settle(tester);
+    await tapDock(tester, 'Tốc độ');
+    await settle(tester);
+
+    final field = find.byKey(const ValueKey('speed_search_field'));
+    final done = find.byKey(const ValueKey('keyboard_done_button'));
+    final dockHome = find.descendant(
+      of: find.byType(IosBottomDock),
+      matching: find.text('Trang chủ'),
+    );
+    bool focused() => tester.widget<TextField>(field).focusNode!.hasFocus;
+    // Giả lập iOS: bàn phím hiện/ẩn theo focus.
+    Future<void> syncKeyboard() async {
+      await tester.pump();
+      tester.view.viewInsets = focused()
+          ? const FakeViewPadding(bottom: 336)
+          : FakeViewPadding.zero;
+      await settle(tester);
+    }
+
+    Future<void> openKeyboard() async {
+      await tester.tap(field);
+      await syncKeyboard();
+      expect(focused(), isTrue);
+      expect(done.hitTestable(), findsOneWidget);
+    }
+
+    expect(done, findsNothing);
+    await openKeyboard();
+    await tester.tap(done);
+    await syncKeyboard();
+    expect(focused(), isFalse);
+    expect(done, findsNothing);
+
+    await openKeyboard();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -60));
+    await syncKeyboard();
+    expect(focused(), isFalse);
+
+    await openKeyboard();
+    await tester.tapAt(const Offset(150, 75)); // chạm vùng tiêu đề
+    await syncKeyboard();
+    expect(focused(), isFalse);
+
+    // Mở chi tiết một dòng rồi đóng lại thì bàn phím không tự bật lên
+    await tester.enterText(field, 'ma-17');
+    await syncKeyboard();
+    await tester.tap(find.text('MA-17'));
+    await syncKeyboard();
+    expect(find.text('CHI TIẾT MÃ HÀNG'), findsOneWidget);
+    await tester.tapAt(const Offset(195, 20));
+    await syncKeyboard();
+    expect(find.text('CHI TIẾT MÃ HÀNG'), findsNothing);
+    expect(focused(), isFalse);
+
+    // Đóng bàn phím xong chuyển được sang tab khác
+    await tester.tap(dockHome);
+    await settle(tester);
+    expect(find.text('Hay dùng').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Nút Kiểm máy ở Trang chủ mở đúng tab và bộ màu cũ về Xanh Coban',
+      (tester) async {
+    expect(AppColorPalette.fromRaw('sunsetCopper'), AppColorPalette.arcticMint);
+    await tester.pumpWidget(const DetApp(showSplash: false));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.byKey(const ValueKey('start_check_button')));
+    await settle(tester);
+    expect(
+      tester.widget<IosBottomDock>(find.byType(IosBottomDock)).selectedIndex,
+      2,
+    );
   });
 }

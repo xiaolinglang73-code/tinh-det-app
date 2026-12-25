@@ -595,4 +595,44 @@ void main() {
     expect(wb.sheets.first.entries.first.productCode, 'M-0');
     expect(wb.sheets.first.entries.last.productCode, 'M-${totalDataRows - 1}');
   });
+
+  group('năm của dòng chỉ ghi tháng', () {
+    List<int> years(List<int> months, DateTime importedAt) {
+      final excel = Excel.createExcel();
+      final sheet = excel['tốc độ'];
+      _setRow(sheet, 0, [
+        for (final h in ['tháng', 'ngày', 'máy', 'mã hàng', 'tốc độ'])
+          TextCellValue(h),
+      ]);
+      for (final (i, m) in months.indexed) {
+        _setRow(sheet, i + 1, [
+          IntCellValue(m),
+          const IntCellValue(5),
+          const IntCellValue(1),
+          TextCellValue('D86CSR$i'),
+          const IntCellValue(1300),
+        ]);
+      }
+      return [
+        for (final e in SpeedExcelParser.parseBytes(
+          Uint8List.fromList(excel.encode()!),
+          timestamp: importedAt,
+        ).sheets.single.entries)
+          e.year,
+      ];
+    }
+
+    test('tháng 1 nhập lại bảng của cả năm cũ', () {
+      expect(years([7, 12], DateTime(2027, 1, 5)), [2026, 2026]);
+      expect(years([11, 12, 1], DateTime(2027, 1, 5)), [2026, 2026, 2027]);
+      expect(years([7, 12], DateTime(2026, 12, 25)), [2026, 2026]);
+    });
+
+    test('dòng tháng 12 ghi bổ sung sau tháng 1 vẫn là năm cũ', () {
+      expect(
+        years([12, 1, 12, 1], DateTime(2027, 1, 20)),
+        [2026, 2027, 2026, 2027],
+      );
+    });
+  });
 }

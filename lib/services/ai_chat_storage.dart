@@ -39,6 +39,9 @@ class AiChatStorage {
   static const String _imagesDirName = 'ai_chat_images';
   static const int maxSessions = 60;
 
+  /// Cuộc kiểm còn mới thì luôn giữ, kể cả khi vượt [maxSessions].
+  static const Duration keepAllWithin = Duration(days: 3);
+
   Directory? _cachedBaseDir;
   bool _useMemoryStore = false;
   List<AiChatSession> _memorySessions = const [];
@@ -174,13 +177,18 @@ class AiChatStorage {
         .where((s) => s.id.trim().isNotEmpty && s.messages.isNotEmpty)
         .toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    final capped = normalized.take(maxSessions).toList();
+    final recent = DateTime.now().subtract(keepAllWithin);
+    final capped = [
+      for (final (i, s) in normalized.indexed)
+        if (i < maxSessions || s.updatedAt.isAfter(recent)) s,
+    ];
 
     if (_useMemoryStore) {
       _memorySessions = capped;
       return List<AiChatSession>.from(capped);
     }
 
+    final previous = _cachedDiskSessions ?? const <AiChatSession>[];
     _cachedDiskSessions = List<AiChatSession>.unmodifiable(capped);
 
     try {
@@ -190,16 +198,53 @@ class AiChatStorage {
           ? await compute(_encodeChatSessionsIsolate, jsonList)
           : jsonEncode(jsonList);
       await SafeJsonFile.write(file, encoded);
+      await _deleteUnusedImages(before: previous, after: capped);
+    } on FileSystemException {
+      // Hết dung lượng hoặc không ghi được: để màn hình báo cho người dùng.
+      rethrow;
     } catch (_) {
       // Bỏ qua trong môi trường test chưa cấu hình path_provider
     }
     return List<AiChatSession>.from(capped);
   }
 
-  Future<List<AiChatSession>> saveSession(AiChatSession session) {
+  static Set<String> _ownImageNames(Iterable<AiChatSession> sessions) => {
+        for (final s in sessions)
+          for (final m in s.messages)
+            for (final a in m.attachments)
+              if (!a.isReference && a.effectiveFileName.isNotEmpty)
+                a.effectiveFileName,
+      };
+
+  /// Dọn ảnh của các cuộc trò chuyện vừa bị xóa hoặc bị loại vì quá [maxSessions].
+  Future<void> _deleteUnusedImages({
+    required List<AiChatSession> before,
+    required List<AiChatSession> after,
+  }) async {
+    final keptIds = {for (final s in after) s.id};
+    final removed = before.where((s) => !keptIds.contains(s.id));
+    final unused = _ownImageNames(removed).difference(_ownImageNames(after));
+    if (unused.isEmpty) return;
+    try {
+      final dir = await getImagesDir();
+      for (final name in unused) {
+        final file = File(p.join(dir.path, name));
+        if (await file.exists()) await file.delete();
+      }
+    } catch (_) {
+      // Không dọn được ảnh cũ thì bỏ qua, dữ liệu chính đã lưu xong.
+    }
+  }
+
+  /// [onlyIfExists]: chỉ cập nhật, không tạo lại cuộc trò chuyện đã bị xóa.
+  Future<List<AiChatSession>> saveSession(
+    AiChatSession session, {
+    bool onlyIfExists = false,
+  }) {
     return _serializeWrite(() async {
       final existing = await loadAllSessions();
       final idx = existing.indexWhere((s) => s.id == session.id);
+      if (idx < 0 && onlyIfExists) return existing;
       if (idx >= 0) {
         existing[idx] = session;
       } else {
@@ -219,40 +264,8 @@ class AiChatStorage {
       final targetIdx = existing.indexWhere((s) => s.id == sessionId);
       if (targetIdx < 0) return existing;
 
-      final removed = existing.removeAt(targetIdx);
-      final updated = await _writeSessions(existing);
-
-      // Xóa ảnh setup thuộc phiên vừa xóa nếu không còn phiên nào khác tham chiếu.
-      if (!_useMemoryStore) {
-        final stillUsed = <String>{};
-        for (final s in updated) {
-          for (final m in s.messages) {
-            for (final a in m.attachments) {
-              if (!a.isReference && a.effectiveFileName.isNotEmpty) {
-                stillUsed.add(a.effectiveFileName);
-              }
-            }
-          }
-        }
-        try {
-          final dir = await getImagesDir();
-          for (final m in removed.messages) {
-            for (final a in m.attachments) {
-              final name = a.effectiveFileName;
-              if (!a.isReference &&
-                  name.isNotEmpty &&
-                  !stillUsed.contains(name)) {
-                final f = File(p.join(dir.path, name));
-                if (await f.exists()) {
-                  await f.delete();
-                }
-              }
-            }
-          }
-        } catch (_) {}
-      }
-
-      return updated;
+      existing.removeAt(targetIdx);
+      return _writeSessions(existing);
     });
   }
 

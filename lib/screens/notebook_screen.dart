@@ -19,7 +19,7 @@ part 'notebook_cards.dart';
 
 enum NotebookFilter {
   all('Tất cả'),
-  technology('Công nghệ'),
+  technology('Ảnh CN'),
   notes('Ghi chú'),
   pinned('Đã ghim');
 
@@ -60,7 +60,7 @@ class NotebookScreenState extends State<NotebookScreen> {
   String _query = '';
   String _tag = '';
   bool _sortByName = false;
-  bool _isGridView = true;
+  bool _isGridView = false;
 
   @override
   void initState() {
@@ -137,14 +137,28 @@ class NotebookScreenState extends State<NotebookScreen> {
     }
   }
 
-  Future<void> _toggleTechnologyPin(TechnologyItem item) async {
-    await TechnologyStorage.instance.togglePin(item);
+  Future<void> _write(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Chưa lưu được thay đổi. Vui lòng thử lại.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
     await reloadData();
   }
 
+  Future<void> _toggleTechnologyPin(TechnologyItem item) async {
+    await _write(() => TechnologyStorage.instance.togglePin(item));
+  }
+
   Future<void> _toggleNotePin(NoteItem note) async {
-    await NoteStorage.instance.togglePin(note);
-    await reloadData();
+    await _write(() => NoteStorage.instance.togglePin(note));
   }
 
   Future<void> _deleteNote(NoteItem note) async {
@@ -170,8 +184,7 @@ class NotebookScreenState extends State<NotebookScreen> {
       ),
     );
     if (confirmed != true) return;
-    await NoteStorage.instance.deleteNote(note);
-    await reloadData();
+    await _write(() => NoteStorage.instance.deleteNote(note));
   }
 
   File? _imageFile(Directory? dir, String name) =>
@@ -285,7 +298,7 @@ class NotebookScreenState extends State<NotebookScreen> {
                 controller: _searchController,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Tên công nghệ hoặc ghi chú',
+                  hintText: 'Tên ảnh công nghệ hoặc ghi chú',
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _query.isEmpty
                       ? null
@@ -304,7 +317,7 @@ class NotebookScreenState extends State<NotebookScreen> {
                 runSpacing: 5,
                 children: [
                   for (final f in NotebookFilter.values)
-                    _InkChip(
+                    QuickValuePill(
                       label: f.label,
                       selected: _filter == f,
                       onTap: () => setState(() => _filter = f),
@@ -341,7 +354,7 @@ class NotebookScreenState extends State<NotebookScreen> {
           onAction: () => _push(const NoteFormScreen()),
         ),
       _ => _EmptyMessage(
-          title: 'Chưa có công nghệ nào',
+          title: 'Chưa có ảnh công nghệ nào',
           detail: 'Chụp tờ công nghệ và đặt tên, lần sau gõ tên là hiện ảnh.',
           actionLabel: 'Chụp công nghệ',
           onAction: () =>

@@ -11,6 +11,7 @@ import '../services/technology_storage.dart';
 import '../widgets/backup_restore_sheet.dart';
 import '../widgets/modern_controls.dart';
 import 'ai_chat_screen.dart';
+import 'clearer_tech_screen.dart';
 import 'formula_screen.dart';
 import 'menu_screen.dart';
 import 'notebook_screen.dart';
@@ -28,6 +29,8 @@ class _HomeScreenState extends State<HomeScreen> {
       GlobalKey<FormulaScreenState>();
   final GlobalKey<AiChatScreenState> _aiScreenKey =
       GlobalKey<AiChatScreenState>();
+  final GlobalKey<ClearerTechScreenState> _clearerKey =
+      GlobalKey<ClearerTechScreenState>();
   final GlobalKey<NotebookScreenState> _notebookKey =
       GlobalKey<NotebookScreenState>();
   final GlobalKey<SpeedTableScreenState> _speedScreenKey =
@@ -44,6 +47,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Tab Kiểm máy chỉ dựng khi mở lần đầu để app khởi động nhanh.
   bool _aiOpened = false;
 
+  /// Kho công nghệ Excel lớn nên cũng chỉ đọc khi mở lần đầu.
+  bool _clearerOpened = false;
+
   @override
   void initState() {
     super.initState();
@@ -51,34 +57,37 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _refreshCounts() async {
-    try {
-      final techFuture = TechnologyStorage.instance.loadAll();
-      final noteFuture = NoteStorage.instance.loadAll();
-      final speedFuture = SpeedStorage.instance.loadDataset();
-      final aiChatFuture = AiChatStorage.instance.loadAllSessions();
-      final calcFuture = CalculationHistoryStorage.instance.loadAll();
-      final techs = await techFuture;
-      final notes = await noteFuture;
-      final speedDataset = await speedFuture;
-      final aiSessions = await aiChatFuture;
-      final calcItems = await calcFuture;
-      if (!mounted) return;
-      setState(() {
-        _technologyCount = techs.length;
-        _noteCount = notes.length;
-        _speedCount = speedDataset.entries.length;
-        _sessions = aiSessions;
-        _history = calcItems;
-      });
-    } catch (_) {
-      // Bỏ qua trong môi trường test chưa có storage channel
+    // Mục nào lỗi thì giữ số cũ của mục đó, các mục khác vẫn cập nhật.
+    Future<T?> attempt<T>(Future<T> Function() load) async {
+      try {
+        return await load();
+      } catch (_) {
+        return null;
+      }
     }
+
+    final (techs, notes, speed, sessions, history) = await (
+      attempt(TechnologyStorage.instance.loadAll),
+      attempt(NoteStorage.instance.loadAll),
+      attempt(SpeedStorage.instance.loadDataset),
+      attempt(AiChatStorage.instance.loadAllSessions),
+      attempt(CalculationHistoryStorage.instance.loadAll),
+    ).wait;
+    if (!mounted) return;
+    setState(() {
+      _technologyCount = techs?.length ?? _technologyCount;
+      _noteCount = notes?.length ?? _noteCount;
+      _speedCount = speed?.entries.length ?? _speedCount;
+      _sessions = sessions ?? _sessions;
+      _history = history ?? _history;
+    });
   }
 
   static const int _homeTab = 0;
   static const int _formulaTab = 1;
   static const int _aiTab = 2;
-  static const int _speedTab = 4;
+  static const int _clearerTab = 3;
+  static const int _speedTab = 5;
 
   void _selectTab(int index) {
     if (_selectedIndex == index) return;
@@ -86,6 +95,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _selectedIndex = index;
       if (index == _aiTab) _aiOpened = true;
+      if (index == _clearerTab) _clearerOpened = true;
     });
     if (index == _homeTab) _refreshCounts();
     if (index == _aiTab) _aiScreenKey.currentState?.reloadData();
@@ -100,6 +110,17 @@ class _HomeScreenState extends State<HomeScreen> {
     _selectTab(_formulaTab);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _formulaScreenKey.currentState?.openFormulaPicker();
+    });
+  }
+
+  void _openTodayChecks(AiSessionVerdict verdict) {
+    final hasAny = ShiftSummary.of(_sessions, DateTime.now())
+        .checks
+        .any((c) => c.verdict == verdict);
+    _selectTab(_aiTab);
+    if (!hasAny) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _aiScreenKey.currentState?.openTodayHistory(verdict);
     });
   }
 
@@ -123,6 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _formulaScreenKey.currentState?.reloadHistory();
         _notebookKey.currentState?.reloadData();
         _aiScreenKey.currentState?.reloadData();
+        _clearerKey.currentState?.reloadData();
         _speedScreenKey.currentState?.reloadData();
       },
     );
@@ -136,8 +158,9 @@ class _HomeScreenState extends State<HomeScreen> {
         history: _history,
         onSelectFormula: _openSpecificFormula,
         onOpenAllFormulas: _openAllFormulas,
-        onOpenAi: () => _selectTab(_aiTab),
+        onOpenChecks: _openTodayChecks,
         onSearchSpeed: _searchSpeedTable,
+        onStartCheck: () => _selectTab(_aiTab),
         onOpenBackup: _openBackupRestore,
       ),
       FormulaScreen(
@@ -147,6 +170,10 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       if (_aiOpened)
         AiChatScreen(key: _aiScreenKey, embedded: true)
+      else
+        const SizedBox.shrink(),
+      if (_clearerOpened)
+        ClearerTechScreen(key: _clearerKey)
       else
         const SizedBox.shrink(),
       NotebookScreen(key: _notebookKey, onDataChanged: _refreshCounts),

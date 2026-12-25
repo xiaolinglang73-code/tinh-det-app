@@ -89,8 +89,8 @@ class ReworkCottonTableCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final reworkAccent = AppTheme.primaryBlue;
-    final zentAccent = AppTheme.primaryBlue;
+    final reworkAccent = AppTheme.primaryOf(isDark);
+    final zentAccent = AppTheme.primaryOf(isDark);
 
     return AppSurface(
       borderRadius: 24,
@@ -362,9 +362,7 @@ class _CompactThreeColumnTable extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF253046)
-                                  : const Color(0xFFF2F2F5),
+                              color: AppTheme.fillOf(isDark),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -393,9 +391,7 @@ class _CompactThreeColumnTable extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: isDark
-                                ? const Color(0xFFF3F4FB)
-                                : const Color(0xFF3A3A3C),
+                            color: AppTheme.inkOf(isDark),
                           ),
                         ),
                       ),

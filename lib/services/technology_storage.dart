@@ -203,14 +203,6 @@ class TechnologyStorage {
         ),
       ];
 
-      if (existing != null) {
-        await LocalMediaHelper.deleteRemovedImages(
-          imagesDir: imagesDir,
-          oldFileNames: existing.imageFileNames,
-          retainedFileNames: savedFileNames,
-        );
-      }
-
       final item = TechnologyItem(
         id: id,
         name: name.trim(),
@@ -232,6 +224,14 @@ class TechnologyStorage {
 
       _sortItems(items);
       await _writeAll(items);
+      // Lưu xong mới xóa ảnh cũ, để lỗi giữa chừng không làm mất ảnh.
+      if (existing != null) {
+        await LocalMediaHelper.deleteRemovedImages(
+          imagesDir: imagesDir,
+          oldFileNames: existing.imageFileNames,
+          retainedFileNames: savedFileNames,
+        );
+      }
       return item;
     });
   }
@@ -241,7 +241,7 @@ class TechnologyStorage {
       final items = await loadAll();
       final idx = items.indexWhere((e) => e.id == item.id);
       if (idx < 0) return;
-      items[idx] = item.copyWith(isPinned: !item.isPinned);
+      items[idx] = items[idx].copyWith(isPinned: !item.isPinned);
       _sortItems(items);
       await _writeAll(items);
     });

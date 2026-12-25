@@ -38,12 +38,6 @@ class AiChatScreen extends StatefulWidget {
   final List<TechnologyItem>? initialAvailableTechnologies;
   @visibleForTesting
   final List<String>? initialPendingSetupPaths;
-  @visibleForTesting
-  final List<String>? initialPendingOrderPaths;
-  @visibleForTesting
-  final List<String>? initialPendingTopScreenPaths;
-  @visibleForTesting
-  final List<String>? initialPendingBottomScreenPaths;
 
   const AiChatScreen({
     super.key,
@@ -52,9 +46,6 @@ class AiChatScreen extends StatefulWidget {
     this.embedded = false,
     this.initialAvailableTechnologies,
     this.initialPendingSetupPaths,
-    this.initialPendingOrderPaths,
-    this.initialPendingTopScreenPaths,
-    this.initialPendingBottomScreenPaths,
   });
 
   @override
@@ -83,6 +74,10 @@ class AiChatScreenState extends State<AiChatScreen> {
   bool _isLoadingSettings = true;
   bool _isSending = false;
 
+  /// Cuộc trò chuyện đang chờ AI trả lời (có thể khác cuộc đang xem).
+  String? _sendingSessionId;
+  late final Future<void> _ready;
+
   TechnologyItem? _selectedTech;
   Directory? _techImagesDir;
   Directory? _chatImagesDir;
@@ -92,11 +87,7 @@ class AiChatScreenState extends State<AiChatScreen> {
   String? _currentSessionId;
   DateTime? _currentSessionCreatedAt;
   List<AiChatSession> _savedSessions = const [];
-  final List<String> _pendingOrderPaths = [];
-  final List<String> _pendingTopScreenPaths = [];
-  final List<String> _pendingBottomScreenPaths = [];
   final List<String> _pendingSetupPaths = [];
-  bool _orderBarExpanded = true;
   final List<AiChatMessage> _messages = [];
 
   @override
@@ -107,17 +98,8 @@ class AiChatScreenState extends State<AiChatScreen> {
     if (widget.initialPendingSetupPaths != null) {
       _pendingSetupPaths.addAll(widget.initialPendingSetupPaths!);
     }
-    if (widget.initialPendingOrderPaths != null) {
-      _pendingOrderPaths.addAll(widget.initialPendingOrderPaths!);
-    }
-    if (widget.initialPendingTopScreenPaths != null) {
-      _pendingTopScreenPaths.addAll(widget.initialPendingTopScreenPaths!);
-    }
-    if (widget.initialPendingBottomScreenPaths != null) {
-      _pendingBottomScreenPaths.addAll(widget.initialPendingBottomScreenPaths!);
-    }
     _initSelectedReferenceIndices();
-    _bootstrap();
+    _ready = _bootstrap();
   }
 
   @override
@@ -133,7 +115,8 @@ class AiChatScreenState extends State<AiChatScreen> {
     final tech = _selectedTech;
     if (tech == null) return;
     // Mặc định chọn tối đa 3 ảnh chuẩn đầu tiên để nhẹ dung lượng & nhanh.
-    final count = tech.imageFileNames.length > 3 ? 3 : tech.imageFileNames.length;
+    final count =
+        tech.imageFileNames.length > 3 ? 3 : tech.imageFileNames.length;
     for (var i = 0; i < count; i++) {
       _selectedRefPhotoIndices.add(i);
     }
@@ -142,8 +125,8 @@ class AiChatScreenState extends State<AiChatScreen> {
   Future<void> _bootstrap() async {
     final settingsFuture = AiSettingsStorage.instance.load();
     final sessionsFuture = AiChatStorage.instance.loadAllSessions().catchError(
-      (Object _) => <AiChatSession>[],
-    );
+          (Object _) => <AiChatSession>[],
+        );
     final chatDirFuture = () async {
       try {
         return await AiChatStorage.instance.getImagesDir();
@@ -159,10 +142,7 @@ class AiChatScreenState extends State<AiChatScreen> {
 
     AiChatSession? initialSession;
     final hasPendingPaths =
-        (widget.initialPendingSetupPaths?.isNotEmpty ?? false) ||
-        (widget.initialPendingOrderPaths?.isNotEmpty ?? false) ||
-        (widget.initialPendingTopScreenPaths?.isNotEmpty ?? false) ||
-        (widget.initialPendingBottomScreenPaths?.isNotEmpty ?? false);
+        widget.initialPendingSetupPaths?.isNotEmpty ?? false;
     if (sessions.isNotEmpty) {
       if (widget.initialTechnology != null) {
         for (final s in sessions) {
@@ -184,20 +164,27 @@ class AiChatScreenState extends State<AiChatScreen> {
       _chatImagesDir = chatDir;
       _isLoadingSettings = false;
       if (initialSession != null) {
-        _applySessionState(initialSession, initialTechs);
+        _applySessionState(
+          initialSession,
+          initialTechs,
+          keepTechnology: widget.initialTechnology != null,
+        );
       }
     });
 
     if (widget.initialAvailableTechnologies == null) {
       try {
-        final dir = _techImagesDir ?? await TechnologyStorage.instance.getImagesDir();
+        final dir =
+            _techImagesDir ?? await TechnologyStorage.instance.getImagesDir();
         final techs = await TechnologyStorage.instance.loadAll();
         if (!mounted) return;
         setState(() {
           _techImagesDir = dir;
           _allTechnologies = techs;
-          if (initialSession != null && _selectedTech == null) {
-            _applySessionState(initialSession, techs);
+          if (initialSession != null &&
+              _currentSessionId == initialSession.id &&
+              _selectedTech == null) {
+            _selectTechnologyOf(initialSession, techs);
           }
         });
       } catch (_) {}
@@ -218,6 +205,17 @@ class AiChatScreenState extends State<AiChatScreen> {
         _techImagesDir = dir;
         _allTechnologies = techs;
         _savedSessions = sessions;
+        // Cuộc đang mở có thể vừa được hỏi tiếp từ màn hình ảnh công nghệ.
+        final stored =
+            sessions.where((s) => s.id == _currentSessionId).firstOrNull;
+        if (!_isSending &&
+            stored != null &&
+            stored.messages.length >
+                _messages.where((m) => !m.isError).length) {
+          _messages
+            ..clear()
+            ..addAll(stored.messages);
+        }
         final selected = _selectedTech;
         if (selected == null) return;
         final fresh = techs.where((t) => t.id == selected.id).firstOrNull;
@@ -236,25 +234,27 @@ class AiChatScreenState extends State<AiChatScreen> {
 
   void _applySessionState(
     AiChatSession session,
-    List<TechnologyItem> availableTechs,
-  ) {
+    List<TechnologyItem> availableTechs, {
+    bool keepTechnology = false,
+  }) {
     _currentSessionId = session.id;
     _currentSessionCreatedAt = session.createdAt;
     _messages
       ..clear()
       ..addAll(session.messages);
 
-    if (widget.initialTechnology == null && session.technologyId != null) {
-      TechnologyItem? matched;
-      for (final t in availableTechs) {
-        if (t.id == session.technologyId) {
-          matched = t;
-          break;
-        }
-      }
-      _selectedTech = matched;
-      _initSelectedReferenceIndices();
-    }
+    if (!keepTechnology) _selectTechnologyOf(session, availableTechs);
+  }
+
+  /// Chọn đúng mẫu chuẩn của cuộc trò chuyện; không có thì bỏ chọn để không so
+  /// nhầm với mẫu của cuộc trước.
+  void _selectTechnologyOf(
+    AiChatSession session,
+    List<TechnologyItem> availableTechs,
+  ) {
+    _selectedTech =
+        availableTechs.where((t) => t.id == session.technologyId).firstOrNull;
+    _initSelectedReferenceIndices();
   }
 
   File _resolveAttachmentFileSync(AiChatAttachment att) {
@@ -272,47 +272,48 @@ class AiChatScreenState extends State<AiChatScreen> {
     return direct;
   }
 
-  Future<void> _persistCurrentSession() async {
-    final persistable = _messages.where((m) => !m.isError).toList();
-    if (persistable.isEmpty) return;
-
-    final now = DateTime.now();
-    _currentSessionId ??= 'chat_${now.microsecondsSinceEpoch}';
-    _currentSessionCreatedAt ??= persistable.first.timestamp;
+  Future<void> _persistSession({
+    required String id,
+    required DateTime createdAt,
+    required List<AiChatMessage> messages,
+    required TechnologyItem? technology,
+    bool onlyIfExists = false,
+  }) async {
+    if (messages.isEmpty) return;
     final meta = AiChatSession.inferMetadata(
-      messages: persistable,
-      technologyName: _selectedTech?.name,
+      messages: messages,
+      technologyName: technology?.name,
     );
-
     final session = AiChatSession(
-      id: _currentSessionId!,
+      id: id,
       title: AiChatSession.buildTitle(
-        technologyName: _selectedTech?.name,
+        technologyName: technology?.name,
         machineLabel: meta.machineLabel,
-        messages: persistable,
+        messages: messages,
       ),
-      technologyId: _selectedTech?.id,
-      technologyName: _selectedTech?.name,
+      technologyId: technology?.id,
+      technologyName: technology?.name,
       machineLabel: meta.machineLabel,
       verdict: meta.verdict,
-      createdAt: _currentSessionCreatedAt!,
-      updatedAt: now,
-      messages: persistable,
+      createdAt: createdAt,
+      updatedAt: DateTime.now(),
+      messages: messages,
     );
 
-    final List<AiChatSession> updated;
     try {
-      updated = await AiChatStorage.instance.saveSession(session);
+      final updated = await AiChatStorage.instance.saveSession(
+        session,
+        onlyIfExists: onlyIfExists,
+      );
+      if (mounted) setState(() => _savedSessions = updated);
     } catch (_) {
       if (mounted) {
-        _showSnack('Chưa lưu được lịch sử trò chuyện này.', isError: true);
+        _showSnack(
+          'Chưa lưu được lịch sử kiểm máy. Kiểm tra dung lượng trống của máy.',
+          isError: true,
+        );
       }
-      return;
     }
-    if (!mounted) return;
-    setState(() {
-      _savedSessions = updated;
-    });
   }
 
   File? _resolveRefFile(String fileName) {
@@ -364,7 +365,7 @@ class AiChatScreenState extends State<AiChatScreen> {
   Future<void> _openTechnologyPicker() async {
     if (_allTechnologies.isEmpty) {
       _showSnack(
-        'Chưa có công nghệ nào được lưu. Hãy sang tab Công nghệ để lưu ảnh mẫu trước.',
+        'Chưa có công nghệ nào được lưu. Hãy sang tab Sổ tay để lưu ảnh mẫu trước.',
         isError: true,
       );
       return;
@@ -388,70 +389,30 @@ class AiChatScreenState extends State<AiChatScreen> {
     });
   }
 
-  bool get _hasPendingOrderOrScreens =>
-      _pendingOrderPaths.isNotEmpty ||
-      _pendingTopScreenPaths.isNotEmpty ||
-      _pendingBottomScreenPaths.isNotEmpty;
-
-  bool get _hasAnyPendingPhotos =>
-      _hasPendingOrderOrScreens || _pendingSetupPaths.isNotEmpty;
-
-  List<String> _targetListForRole(AiAttachmentRole role) {
-    switch (role) {
-      case AiAttachmentRole.orderSheet:
-        return _pendingOrderPaths;
-      case AiAttachmentRole.topScreen:
-        return _pendingTopScreenPaths;
-      case AiAttachmentRole.bottomScreen:
-        return _pendingBottomScreenPaths;
-      case AiAttachmentRole.machineSetup:
-      case AiAttachmentRole.referenceTech:
-        return _pendingSetupPaths;
-    }
-  }
-
-  String _roleSlotLabel(AiAttachmentRole role) {
-    switch (role) {
-      case AiAttachmentRole.orderSheet:
-        return 'Đơn / Phiếu báo (Sau đổi)';
-      case AiAttachmentRole.topScreen:
-        return 'Màn hình TRÊN';
-      case AiAttachmentRole.bottomScreen:
-        return 'Màn hình DƯỚI';
-      case AiAttachmentRole.machineSetup:
-        return 'ảnh cài đặt máy';
-      case AiAttachmentRole.referenceTech:
-        return 'công nghệ chuẩn';
-    }
-  }
-
-  Future<void> _capturePhotoForRole(
-    AiAttachmentRole role, {
-    bool autoCompare = false,
+  /// Thêm ảnh vào khay chờ gửi. Không cần phân loại, AI tự nhận ra Đơn, màn
+  /// hình trên hay dưới.
+  Future<void> _addPhotos(
+    List<String> paths, {
+    required bool autoCompare,
   }) async {
+    if (paths.isEmpty || !mounted) return;
+    setState(() => _pendingSetupPaths.addAll(paths));
+    if (autoCompare && _settings.hasApiKey && _selectedTech != null) {
+      await _sendMessage();
+    }
+  }
+
+  Future<void> _captureSetupPhoto({bool autoCompare = false}) async {
     final captured = await Navigator.of(context).push<List<String>>(
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => const TechCameraScreen(),
       ),
     );
-    if (captured == null || captured.isEmpty || !mounted) return;
-    setState(() {
-      _targetListForRole(role).addAll(captured);
-      if (role != AiAttachmentRole.machineSetup) {
-        _orderBarExpanded = true;
-      }
-    });
-
-    if (autoCompare && _settings.hasApiKey && _selectedTech != null) {
-      await _sendMessage();
-    }
+    await _addPhotos(captured ?? const [], autoCompare: autoCompare);
   }
 
-  Future<void> _pickGalleryForRole(
-    AiAttachmentRole role, {
-    bool autoCompare = false,
-  }) async {
+  Future<void> _pickSetupPhotosFromGallery({bool autoCompare = false}) async {
     final perm = await CameraPermissionService.requestPhotos();
     if (!mounted) return;
     if (perm == MediaPermissionResult.permanentlyDenied) {
@@ -464,158 +425,30 @@ class AiChatScreenState extends State<AiChatScreen> {
       return;
     }
 
+    final List<String> paths;
     try {
       final picked = await _imagePicker.pickMultiImage(
         imageQuality: 85,
         maxWidth: 1800,
       );
-      if (picked.isEmpty || !mounted) return;
-      setState(() {
-        _targetListForRole(role).addAll(picked.map((x) => x.path));
-        if (role != AiAttachmentRole.machineSetup) {
-          _orderBarExpanded = true;
-        }
-      });
-      if (autoCompare && _settings.hasApiKey && _selectedTech != null) {
-        await _sendMessage();
-      }
+      paths = [for (final x in picked) x.path];
     } catch (_) {
-      // Bỏ qua nếu người dùng hủy
+      return; // Người dùng hủy chọn ảnh
     }
+    await _addPhotos(paths, autoCompare: autoCompare);
   }
 
-  Future<void> _openSlotActionSheet(AiAttachmentRole role) async {
-    final target = _targetListForRole(role);
-    final slotTitle = _roleSlotLabel(role);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF171A2C) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withAlpha(90),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Thêm ảnh: $slotTitle',
-                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(height: 10),
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                leading: CircleAvatar(
-                  backgroundColor: AppTheme.primaryBlue.withAlpha(
-                    28,
-                  ),
-                  child: Icon(
-                    Icons.camera_alt_rounded,
-                    color: AppTheme.primaryBlue,
-                  ),
-                ),
-                title: Text('Chụp ảnh $slotTitle'),
-                subtitle: const Text('Mở Camera chụp trực tiếp ngoài máy'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _capturePhotoForRole(role);
-                },
-              ),
-              const SizedBox(height: 4),
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                leading: CircleAvatar(
-                  backgroundColor: const Color(0xFF12866A).withAlpha(28),
-                  child: const Icon(
-                    Icons.photo_library_rounded,
-                    color: Color(0xFF12866A),
-                  ),
-                ),
-                title: const Text('Chọn ảnh từ Thư viện'),
-                subtitle: const Text('Chọn một hoặc nhiều ảnh có sẵn'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickGalleryForRole(role);
-                },
-              ),
-              if (target.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  leading: CircleAvatar(
-                    backgroundColor: const Color(0xFFD6402F).withAlpha(26),
-                    child: const Icon(
-                      Icons.delete_outline_rounded,
-                      color: Color(0xFFD6402F),
-                    ),
-                  ),
-                  title: Text('Xóa ${target.length} ảnh ở ô này'),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    setState(() => target.clear());
-                  },
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _captureSetupPhoto({bool autoCompare = false}) =>
-      _capturePhotoForRole(
-        AiAttachmentRole.machineSetup,
-        autoCompare: autoCompare,
-      );
-
-  Future<void> _pickSetupPhotosFromGallery({bool autoCompare = false}) =>
-      _pickGalleryForRole(
-        AiAttachmentRole.machineSetup,
-        autoCompare: autoCompare,
-      );
-
-  Future<List<AiChatAttachment>> _persistPendingGroup(
-    List<String> rawPaths, {
-    required AiAttachmentRole role,
-    required String Function(int index) labelBuilder,
-  }) async {
+  Future<List<AiChatAttachment>> _persistPhotos(List<String> paths) async {
     final result = <AiChatAttachment>[];
-    for (var i = 0; i < rawPaths.length; i++) {
-      final saved = await AiChatStorage.instance.persistSetupImage(rawPaths[i]);
+    for (final (i, path) in paths.indexed) {
+      final saved = await AiChatStorage.instance.persistSetupImage(path);
       result.add(
         AiChatAttachment(
           filePath: saved.filePath,
           fileName: saved.fileName.isNotEmpty
               ? saved.fileName
               : p.basename(saved.filePath),
-          label: labelBuilder(i),
-          isReference: false,
-          role: role,
+          label: 'ẢNH CHỤP #${i + 1}',
         ),
       );
     }
@@ -688,80 +521,38 @@ class AiChatScreenState extends State<AiChatScreen> {
     }
 
     final typedText = (presetText ?? _inputController.text).trim();
-    if (typedText.isEmpty && !_hasAnyPendingPhotos) {
+    if (typedText.isEmpty && _pendingSetupPaths.isEmpty) {
       _showSnack(
-        'Hãy gắn ảnh Đơn / Màn hình Trên / Dưới hoặc nhập câu hỏi cần AI kiểm tra.',
+        'Hãy thêm ảnh hoặc nhập câu hỏi cần AI kiểm tra.',
         isError: true,
       );
       return;
     }
 
     HapticFeedback.lightImpact();
+    // Khóa ngay từ đây: chép ảnh mất một lúc, bấm lần nữa sẽ gửi trùng.
+    final sessionBefore = _currentSessionId;
+    setState(() {
+      _isSending = true;
+      _sendingSessionId = sessionBefore;
+    });
     final refAttachments = _collectReferenceAttachments();
-    final orderAttachments = await _persistPendingGroup(
-      _pendingOrderPaths,
-      role: AiAttachmentRole.orderSheet,
-      labelBuilder: (i) => 'ĐƠN / PHIẾU BÁO - MỤC SAU ĐỔI #${i + 1}',
-    );
-    final topAttachments = await _persistPendingGroup(
-      _pendingTopScreenPaths,
-      role: AiAttachmentRole.topScreen,
-      labelBuilder: (i) =>
-          'MÀN HÌNH ĐIỀU KHIỂN PHÍA TRÊN (Uster/Loepfe/Savio/VOS III) #${i + 1}',
-    );
-    final bottomAttachments = await _persistPendingGroup(
-      _pendingBottomScreenPaths,
-      role: AiAttachmentRole.bottomScreen,
-      labelBuilder: (i) =>
-          'MÀN HÌNH ĐIỀU KHIỂN PHÍA DƯỚI (Uster/Loepfe/Savio/VOS III) #${i + 1}',
-    );
-    final extraSetupAttachments = await _persistPendingGroup(
-      _pendingSetupPaths,
-      role: AiAttachmentRole.machineSetup,
-      labelBuilder: (i) => 'ẢNH CHỤP CÀI ĐẶT THỰC TẾ #${i + 1}',
-    );
+    final sentPaths = List.of(_pendingSetupPaths);
+    final photos = await _persistPhotos(sentPaths);
+    final attachments = [...refAttachments, ...photos];
+    final promptText = photos.isEmpty
+        ? typedText
+        : GeminiVisionService.buildPhotoPrompt(
+            technology: _selectedTech,
+            photoCount: photos.length,
+            question: typedText,
+          );
 
-    final attachments = <AiChatAttachment>[
-      ...refAttachments,
-      ...orderAttachments,
-      ...topAttachments,
-      ...bottomAttachments,
-      ...extraSetupAttachments,
-    ];
-
-    final refCount = refAttachments.length;
-    final orderCount = orderAttachments.length;
-    final topCount = topAttachments.length;
-    final bottomCount = bottomAttachments.length;
-    final extraCount = extraSetupAttachments.length;
-
-    String promptText;
-    if (orderCount > 0 || topCount > 0 || bottomCount > 0) {
-      promptText = GeminiVisionService.buildOrderAndScreensPrompt(
-        technology: _selectedTech,
-        referencePhotoCount: refCount > 0
-            ? refCount
-            : (_selectedTech != null ? _selectedRefPhotoIndices.length : 0),
-        orderPhotoCount: orderCount,
-        topScreenCount: topCount,
-        bottomScreenCount: bottomCount,
-        extraSetupCount: extraCount,
-        extraQuestion: typedText,
-      );
-    } else if (_selectedTech != null && extraCount > 0) {
-      promptText = GeminiVisionService.buildComparisonPrompt(
-        technology: _selectedTech!,
-        referencePhotoCount: refCount > 0
-            ? refCount
-            : _selectedRefPhotoIndices.length,
-        setupPhotoCount: extraCount,
-        extraQuestion: typedText,
-      );
-    } else if (typedText.isNotEmpty) {
-      promptText = typedText;
-    } else {
-      promptText =
-          'Đọc giúp tôi toàn bộ thông số, dải cọc, mã bài và trạng thái máy trong ảnh đính kèm.';
+    if (!mounted) return;
+    if (_currentSessionId != sessionBefore) {
+      // Người dùng đã chuyển sang cuộc khác trong lúc chép ảnh.
+      setState(() => _isSending = false);
+      return;
     }
 
     final userMsg = AiChatMessage(
@@ -779,51 +570,101 @@ class AiChatScreenState extends State<AiChatScreen> {
 
     setState(() {
       _messages.add(userMsg);
-      _pendingOrderPaths.clear();
-      _pendingTopScreenPaths.clear();
-      _pendingBottomScreenPaths.clear();
-      _pendingSetupPaths.clear();
-      _orderBarExpanded = false;
-      _isSending = true;
+      // Ảnh vừa thêm trong lúc chép thì giữ lại cho lần gửi sau.
+      sentPaths.forEach(_pendingSetupPaths.remove);
+      _currentSessionId ??= 'chat_${userMsg.timestamp.microsecondsSinceEpoch}';
+      _currentSessionCreatedAt ??= userMsg.timestamp;
+      _sendingSessionId = _currentSessionId;
     });
-    _scrollToBottom();
-    await _persistCurrentSession();
+    await _requestReply();
+  }
 
+  /// Câu hỏi cuối chưa được trả lời (lỗi mạng, thoát app giữa chừng).
+  bool get _canResend =>
+      !_isSending &&
+      (_messages.where((m) => !m.isError).lastOrNull?.isUser ?? false);
+
+  Future<void> _resend() async {
+    if (!_canResend) return;
+    if (!_settings.hasApiKey) {
+      await _openApiKeySheet();
+      return;
+    }
+    setState(() {
+      _messages.removeWhere((m) => m.isError);
+      _isSending = true;
+      _sendingSessionId = _currentSessionId;
+    });
+    await _requestReply();
+  }
+
+  /// Hỏi AI cho cuộc đang mở. Trong lúc chờ người dùng có thể chuyển cuộc hoặc
+  /// thoát màn hình, nên câu trả lời luôn được ghi vào đúng cuộc đã hỏi.
+  Future<void> _requestReply() async {
+    final sessionId = _currentSessionId!;
+    final createdAt = _currentSessionCreatedAt ?? DateTime.now();
+    final technology = _selectedTech;
+    final conversation = _messages.where((m) => !m.isError).toList();
+    bool isShowing() => mounted && _currentSessionId == sessionId;
+
+    _scrollToBottom();
+    await _persistSession(
+      id: sessionId,
+      createdAt: createdAt,
+      messages: conversation,
+      technology: technology,
+    );
+
+    AiChatMessage result;
     try {
       final reply = await GeminiVisionService.instance.sendChat(
         settings: _settings,
-        history: _messages,
-        activeTechnology: _selectedTech,
+        history: conversation,
+        activeTechnology: technology,
       );
-      if (!mounted) return;
-      setState(() {
-        _messages.add(
-          AiChatMessage(
-            id: 'ai_${DateTime.now().microsecondsSinceEpoch}',
-            isUser: false,
-            text: reply,
-            timestamp: DateTime.now(),
-          ),
-        );
-        _isSending = false;
-      });
-      _scrollToBottom();
-      await _persistCurrentSession();
+      result = AiChatMessage(
+        id: 'ai_${DateTime.now().microsecondsSinceEpoch}',
+        isUser: false,
+        text: reply,
+        timestamp: DateTime.now(),
+      );
     } catch (e) {
-      if (!mounted) return;
+      result = AiChatMessage(
+        id: 'err_${DateTime.now().microsecondsSinceEpoch}',
+        isUser: false,
+        text: e.toString(),
+        timestamp: DateTime.now(),
+        isError: true,
+      );
+    }
+
+    final showing = isShowing();
+    if (mounted) {
       setState(() {
-        _messages.add(
-          AiChatMessage(
-            id: 'err_${DateTime.now().microsecondsSinceEpoch}',
-            isUser: false,
-            text: e.toString(),
-            timestamp: DateTime.now(),
-            isError: true,
-          ),
-        );
         _isSending = false;
+        _sendingSessionId = null;
+        if (showing) _messages.add(result);
       });
-      _scrollToBottom();
+      if (showing) _scrollToBottom();
+    }
+    if (result.isError) {
+      if (mounted && !showing) {
+        _showSnack(
+          'AI chưa trả lời được cuộc kiểm trước. Mở lại trong lịch sử để gửi lại.',
+          isError: true,
+        );
+      }
+      return;
+    }
+    await _persistSession(
+      id: sessionId,
+      createdAt: createdAt,
+      messages: [...conversation, result],
+      technology: technology,
+      onlyIfExists: !showing,
+    );
+    if (mounted && !showing) {
+      _showSnack('Cuộc kiểm trước đã có kết quả trong lịch sử.');
     }
   }
 
@@ -832,16 +673,24 @@ class AiChatScreenState extends State<AiChatScreen> {
       _currentSessionId = null;
       _currentSessionCreatedAt = null;
       _messages.clear();
-      _pendingOrderPaths.clear();
-      _pendingTopScreenPaths.clear();
-      _pendingBottomScreenPaths.clear();
       _pendingSetupPaths.clear();
-      _orderBarExpanded = true;
     });
   }
 
-  Future<void> _openChatHistorySheet() async {
-    final sessions = await AiChatStorage.instance.loadAllSessions();
+  /// Mở lịch sử hôm nay đã lọc theo [verdict] (bấm từ Trang chủ).
+  Future<void> openTodayHistory(AiSessionVerdict verdict) async {
+    await _ready;
+    if (mounted) await _openChatHistorySheet(verdict: verdict);
+  }
+
+  Future<void> _openChatHistorySheet({AiSessionVerdict? verdict}) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    List<AiChatSession> sessions;
+    try {
+      sessions = await AiChatStorage.instance.loadAllSessions();
+    } catch (_) {
+      sessions = _savedSessions;
+    }
     if (!mounted) return;
     setState(() {
       _savedSessions = sessions;
@@ -854,6 +703,7 @@ class AiChatScreenState extends State<AiChatScreen> {
       builder: (context) => _ChatHistorySheet(
         sessions: _savedSessions,
         activeSessionId: _currentSessionId,
+        initialVerdict: verdict,
         onSelectSession: (session) {
           Navigator.pop(context);
           setState(() {
@@ -867,10 +717,16 @@ class AiChatScreenState extends State<AiChatScreen> {
           _startNewConversation();
         },
         onDeleteSession: (sessionId) async {
-          final remaining = await AiChatStorage.instance.deleteSession(
-            sessionId,
-          );
-          if (!mounted) return;
+          final List<AiChatSession> remaining;
+          try {
+            remaining = await AiChatStorage.instance.deleteSession(sessionId);
+          } catch (_) {
+            if (mounted) {
+              _showSnack('Chưa xóa được. Vui lòng thử lại.', isError: true);
+            }
+            return false;
+          }
+          if (!mounted) return true;
           setState(() {
             _savedSessions = remaining;
             if (_currentSessionId == sessionId) {
@@ -879,6 +735,7 @@ class AiChatScreenState extends State<AiChatScreen> {
               _messages.clear();
             }
           });
+          return true;
         },
       ),
     );
@@ -959,7 +816,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                     icon: Icons.add_rounded,
                     tooltip: 'Kiểm máy mới (vẫn giữ lịch sử)',
                     primary: true,
-                    onPressed: _isSending ? null : _startNewConversation,
+                    onPressed: _startNewConversation,
                   ),
                 ],
                 const SizedBox(width: 16),
@@ -967,65 +824,59 @@ class AiChatScreenState extends State<AiChatScreen> {
             ),
             body: _isLoadingSettings
                 ? const Center(child: CircularProgressIndicator())
-                : Column(
+                : LayoutBuilder(
+                    builder: (context, constraints) => _buildBody(
+                      theme: theme,
+                      isDark: isDark,
+                      cardBg: cardBg,
+                      borderColor: borderColor,
+                      compact: constraints.maxHeight < kCompactBodyHeight,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody({
+    required ThemeData theme,
+    required bool isDark,
+    required Color cardBg,
+    required Color borderColor,
+    required bool compact,
+  }) {
+    final setupBars = [
+      // Thanh ngữ cảnh: Công nghệ chuẩn đang dùng để đối chiếu
+      _buildReferenceTechBar(
+        theme: theme,
+        isDark: isDark,
+        cardBg: cardBg,
+        borderColor: borderColor,
+      ),
+      if (compact && _pendingSetupPaths.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+          child: _buildPendingSetupStrip(),
+        ),
+    ];
+    // Bàn phím mở hoặc xoay ngang: các thanh trên cuộn cùng nội dung để ô nhập
+    // luôn nằm trong màn hình.
+    final scrollingBars = compact ? setupBars : const <Widget>[];
+    final showTyping = _isSending && _sendingSessionId == _currentSessionId;
+
+    return Column(
+      children: [
+        if (!compact) ...setupBars,
+        Expanded(
+          key: const ValueKey('ai_messages_area'),
+          child: _messages.isEmpty
+              ? SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Thanh ngữ cảnh: Công nghệ chuẩn đang dùng để đối chiếu
-                      _buildReferenceTechBar(
-                        theme: theme,
-                        isDark: isDark,
-                        cardBg: cardBg,
-                        borderColor: borderColor,
-                      ),
-
-                      // Thanh đối chiếu nhanh: Đơn (Sau đổi) + Màn hình TRÊN + Màn hình DƯỚI
-                      _buildOrderAndScreensBar(
-                        theme: theme,
-                        isDark: isDark,
-                        cardBg: cardBg,
-                        borderColor: borderColor,
-                      ),
-
-                      Expanded(
-                        child: _messages.isEmpty
-                            ? _buildWelcomeEmptyState(
-                                theme: theme,
-                                isDark: isDark,
-                                cardBg: cardBg,
-                                borderColor: borderColor,
-                              )
-                            : ListView.builder(
-                                controller: _scrollController,
-                                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                                itemCount:
-                                    _messages.length + (_isSending ? 1 : 0),
-                                itemBuilder: (context, index) {
-                                  if (index == _messages.length) {
-                                    return _AiTypingBubble(isDark: isDark);
-                                  }
-                                  final msg = _messages[index];
-                                  return _AiMessageBubble(
-                                    message: msg,
-                                    isDark: isDark,
-                                    resolveAttachment:
-                                        _resolveAttachmentFileSync,
-                                    onTapAttachment: (attIdx) =>
-                                        _openAttachmentGallery(
-                                          msg.attachments,
-                                          attIdx,
-                                        ),
-                                    onCopy: () {
-                                      Clipboard.setData(
-                                        ClipboardData(text: msg.text),
-                                      );
-                                      _showSnack('Đã sao chép phản hồi AI.');
-                                    },
-                                  );
-                                },
-                              ),
-                      ),
-
-                      // Thanh soạn tin & gắn ảnh thực tế
-                      _buildComposer(
+                      ...scrollingBars,
+                      _buildWelcomeEmptyState(
                         theme: theme,
                         isDark: isDark,
                         cardBg: cardBg,
@@ -1033,9 +884,56 @@ class AiChatScreenState extends State<AiChatScreen> {
                       ),
                     ],
                   ),
-          ),
+                )
+              : ListView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.only(bottom: 16),
+                  children: [
+                    ...scrollingBars,
+                    for (final msg in _messages)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                        child: _AiMessageBubble(
+                          message: msg,
+                          isDark: isDark,
+                          resolveAttachment: _resolveAttachmentFileSync,
+                          onTapAttachment: (attIdx) =>
+                              _openAttachmentGallery(msg.attachments, attIdx),
+                          onCopy: () {
+                            Clipboard.setData(ClipboardData(text: msg.text));
+                            _showSnack('Đã sao chép phản hồi AI.');
+                          },
+                        ),
+                      ),
+                    if (showTyping)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                        child: _AiTypingBubble(isDark: isDark),
+                      ),
+                    if (_canResend)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: GradientPillButton(
+                            key: const ValueKey('ai_resend_button'),
+                            label: 'Gửi lại',
+                            icon: Icons.refresh_rounded,
+                            gradient: AppTheme.aiGradient,
+                            compact: true,
+                            onPressed: _resend,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
         ),
-      ),
+        // Thanh soạn tin & gắn ảnh thực tế
+        KeyedSubtree(
+          key: const ValueKey('ai_composer'),
+          child: _buildComposer(isDark: isDark, compact: compact),
+        ),
+      ],
     );
   }
 
@@ -1054,9 +952,8 @@ class AiChatScreenState extends State<AiChatScreen> {
           color: cardBg,
           borderRadius: BorderRadius.circular(15),
           border: Border.all(
-            color: tech != null
-                ? AppTheme.primaryBlue.withAlpha(90)
-                : borderColor,
+            color:
+                tech != null ? AppTheme.primaryOf(isDark).withAlpha(90) : borderColor,
             width: 0.9,
           ),
         ),
@@ -1066,7 +963,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                   Icon(
                     Icons.compare_rounded,
                     size: 18,
-                    color: AppTheme.primaryBlue,
+                    color: AppTheme.primaryOf(isDark),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1112,7 +1009,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                       Icon(
                         Icons.verified_outlined,
                         size: 16,
-                        color: AppTheme.primaryBlue,
+                        color: AppTheme.primaryOf(isDark),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
@@ -1132,7 +1029,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: AppTheme.primaryBlue,
+                            color: AppTheme.primaryOf(isDark),
                           ),
                         ),
                       ),
@@ -1173,15 +1070,12 @@ class AiChatScreenState extends State<AiChatScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: selected
-                                  ? AppTheme.primaryBlue
-                                        .withAlpha(30)
-                                  : (isDark
-                                        ? const Color(0xFF171A2C)
-                                        : const Color(0xFFF2F2F5)),
+                                  ? AppTheme.primaryOf(isDark).withAlpha(30)
+                                  : AppTheme.fillOf(isDark),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: selected
-                                    ? AppTheme.primaryBlue
+                                    ? AppTheme.primaryOf(isDark)
                                     : borderColor,
                                 width: 0.8,
                               ),
@@ -1194,7 +1088,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                                     ? FontWeight.w700
                                     : FontWeight.w500,
                                 color: selected
-                                    ? AppTheme.primaryBlue
+                                    ? AppTheme.primaryOf(isDark)
                                     : theme.textTheme.bodySmall?.color,
                               ),
                             ),
@@ -1209,117 +1103,6 @@ class AiChatScreenState extends State<AiChatScreen> {
     );
   }
 
-  Widget _buildOrderAndScreensBar({
-    required ThemeData theme,
-    required bool isDark,
-    required Color cardBg,
-    required Color borderColor,
-  }) {
-    final totalOrderPhotos =
-        _pendingOrderPaths.length +
-        _pendingTopScreenPaths.length +
-        _pendingBottomScreenPaths.length;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () =>
-                  setState(() => _orderBarExpanded = !_orderBarExpanded),
-              child: Row(
-                children: [
-                                    Expanded(
-                    child: Text(
-                      totalOrderPhotos > 0
-                          ? 'Ảnh cần đối chiếu (Đơn ${_pendingOrderPaths.length} • Trên ${_pendingTopScreenPaths.length} • Dưới ${_pendingBottomScreenPaths.length})'
-                          : 'Ảnh cần đối chiếu',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    _orderBarExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: theme.textTheme.bodySmall?.color,
-                  ),
-                ],
-              ),
-            ),
-            if (_orderBarExpanded) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _OrderPhotoSlotCard(
-                      key: const ValueKey('slot_order_photo'),
-                      title: 'Đơn',
-                      subtitle: 'Mục Sau đổi',
-                      icon: Icons.description_outlined,
-                      paths: _pendingOrderPaths,
-                      isDark: isDark,
-                      onTap: () =>
-                          _openSlotActionSheet(AiAttachmentRole.orderSheet),
-                      onClear: () => setState(() => _pendingOrderPaths.clear()),
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: _OrderPhotoSlotCard(
-                      key: const ValueKey('slot_top_screen'),
-                      title: 'Màn trên',
-                      subtitle: 'Chưa có ảnh',
-                      icon: Icons.monitor_outlined,
-                      paths: _pendingTopScreenPaths,
-                      isDark: isDark,
-                      onTap: () =>
-                          _openSlotActionSheet(AiAttachmentRole.topScreen),
-                      onClear: () =>
-                          setState(() => _pendingTopScreenPaths.clear()),
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: _OrderPhotoSlotCard(
-                      key: const ValueKey('slot_bottom_screen'),
-                      title: 'Màn dưới',
-                      subtitle: 'Chưa có ảnh',
-                      icon: Icons.desktop_windows_outlined,
-                      paths: _pendingBottomScreenPaths,
-                      isDark: isDark,
-                      onTap: () =>
-                          _openSlotActionSheet(AiAttachmentRole.bottomScreen),
-                      onClear: () =>
-                          setState(() => _pendingBottomScreenPaths.clear()),
-                    ),
-                  ),
-                ],
-              ),
-              if (_hasPendingOrderOrScreens) ...[
-                const SizedBox(height: 8),
-                GradientPillButton(
-                  key: const ValueKey('quick_compare_order_button'),
-                  label: 'Đối chiếu Đơn & 2 màn hình ngay',
-                  icon: Icons.auto_awesome_rounded,
-                  gradient: AppTheme.aiGradient,
-                  compact: true,
-                  onPressed: _isSending ? null : () => _sendMessage(),
-                ),
-              ],
-            ],
-          ],
-        ),
-    );
-  }
-
   Widget _buildWelcomeEmptyState({
     required ThemeData theme,
     required bool isDark,
@@ -1328,7 +1111,7 @@ class AiChatScreenState extends State<AiChatScreen> {
   }) {
     final tech = _selectedTech;
 
-    return SingleChildScrollView(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1341,7 +1124,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                 color: cardBg,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: AppTheme.primaryBlue.withAlpha(90),
+                  color: AppTheme.primaryOf(isDark).withAlpha(90),
                 ),
               ),
               child: Column(
@@ -1388,7 +1171,6 @@ class AiChatScreenState extends State<AiChatScreen> {
                 ],
               ),
             ),
-
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -1415,7 +1197,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                 Text(
                   tech != null
                       ? 'Đối chiếu công nghệ "${tech.name}"'
-                      : 'Trợ lý AI kiểm tra Đơn & Công nghệ',
+                      : 'Gửi ảnh, AI tự xem',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -1424,8 +1206,8 @@ class AiChatScreenState extends State<AiChatScreen> {
                 const SizedBox(height: 6),
                 Text(
                   tech != null
-                      ? 'Gắn ảnh Đơn, Màn hình TRÊN / DƯỚI ở trên hoặc chụp màn hình máy để AI đối chiếu khớp dải cọc, mã bài và trạng thái vận hành với "${tech.name}".'
-                      : 'Gắn ảnh Đơn (mục Sau đổi) + Màn hình TRÊN + Màn hình DƯỚI ở trên để AI kiểm tra khớp dải cọc, mã bài (kể cả ký tự lách luật) và trạng thái máy.',
+                      ? 'Chụp Đơn và các màn hình máy. AI tự nhận ra từng ảnh rồi so với "${tech.name}".'
+                      : 'Gửi chung ảnh Đơn, màn hình trên, màn hình dưới, thứ tự nào cũng được. AI tự nhận ra từng ảnh rồi so dải cọc, mã bài và trạng thái máy.',
                   style: theme.textTheme.bodySmall?.copyWith(height: 1.42),
                   textAlign: TextAlign.center,
                 ),
@@ -1457,7 +1239,6 @@ class AiChatScreenState extends State<AiChatScreen> {
               ],
             ),
           ),
-
           const SizedBox(height: 14),
           Text(
             'Gợi ý hỏi nhanh:',
@@ -1474,27 +1255,90 @@ class AiChatScreenState extends State<AiChatScreen> {
               'Kiểm tra dải cọc, mã bài lách luật & mũi tên xanh',
               'Soi Loepfe: trạng thái Sản xuất / Xác định & Xơ màu',
               'Đọc toàn bộ thông số từ ảnh công nghệ chuẩn đang chọn',
-            ].map(
-              (prompt) => ActionChip(
-                label: Text(
-                  prompt,
-                  style: const TextStyle(fontSize: 12),
-                ),
-                onPressed: _isSending ? null : () => _sendMessage(prompt),
-              ),
-            ).toList(),
+            ]
+                .map(
+                  (prompt) => ActionChip(
+                    label: Text(
+                      prompt,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    onPressed: _isSending ? null : () => _sendMessage(prompt),
+                  ),
+                )
+                .toList(),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildComposer({
-    required ThemeData theme,
-    required bool isDark,
-    required Color cardBg,
-    required Color borderColor,
-  }) {
+  Widget _buildPendingSetupStrip() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${_pendingSetupPaths.length} ảnh, bấm gửi để AI tự xem',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 62,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _pendingSetupPaths.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final path = _pendingSetupPaths[index];
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: CachedFileThumb(
+                      file: File(path),
+                      width: 58,
+                      height: 58,
+                      fallback: Container(
+                        width: 58,
+                        height: 58,
+                        color: Colors.black12,
+                        child: const Icon(Icons.image_outlined),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: -4,
+                    right: -4,
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _pendingSetupPaths.removeAt(index);
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(
+                          color: Colors.black87,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.close_rounded,
+                          size: 12,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildComposer({required bool isDark, required bool compact}) {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: isDark ? AppTheme.night : AppTheme.paper,
@@ -1503,132 +1347,80 @@ class AiChatScreenState extends State<AiChatScreen> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 9, 16, 9),
         child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_pendingSetupPaths.isNotEmpty) ...[
-              SizedBox(
-                height: 62,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _pendingSetupPaths.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final path = _pendingSetupPaths[index];
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: CachedFileThumb(
-                            file: File(path),
-                            width: 58,
-                            height: 58,
-                            fallback: Container(
-                              width: 58,
-                              height: 58,
-                              color: Colors.black12,
-                              child: const Icon(Icons.image_outlined),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: -4,
-                          right: -4,
-                          child: GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                _pendingSetupPaths.removeAt(index);
-                              });
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: const BoxDecoration(
-                                color: Colors.black87,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.close_rounded,
-                                size: 12,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                IconButton(
-                  tooltip: 'Chụp ảnh cài đặt máy',
-                  onPressed: _isSending ? null : () => _captureSetupPhoto(),
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size.square(46),
-                    backgroundColor: AppTheme.thread,
-                    foregroundColor: AppTheme.ink,
-                  ),
-                  icon: const Icon(Icons.photo_camera_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Chọn ảnh từ thư viện',
-                  visualDensity: VisualDensity.compact,
-                  onPressed:
-                      _isSending ? null : () => _pickSetupPhotosFromGallery(),
-                  icon: const Icon(Icons.photo_library_outlined),
-                ),
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('ai_input_field'),
-                    controller: _inputController,
-                    focusNode: _inputFocusNode,
-                    maxLines: 4,
-                    minLines: 1,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _sendMessage(),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      hintText: _selectedTech != null
-                          ? 'Ghi chú thêm rồi bấm gửi'
-                          : 'Hỏi thêm về máy này',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                GestureDetector(
-                  key: const ValueKey('ai_send_button'),
-                  onTap: _isSending ? null : () => _sendMessage(),
-                  child: Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      gradient: _isSending ? null : AppTheme.aiGradient,
-                      color: _isSending ? Colors.grey.withAlpha(80) : null,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.arrow_upward_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ),
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!compact && _pendingSetupPaths.isNotEmpty) ...[
+                _buildPendingSetupStrip(),
+                const SizedBox(height: 8),
               ],
-            ),
-          ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  IconButton(
+                    tooltip: 'Chụp ảnh cài đặt máy',
+                    onPressed: _isSending ? null : () => _captureSetupPhoto(),
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size.square(46),
+                      backgroundColor: AppTheme.thread,
+                      foregroundColor: AppTheme.ink,
+                    ),
+                    icon: const Icon(Icons.photo_camera_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Chọn ảnh từ thư viện',
+                    visualDensity: VisualDensity.compact,
+                    onPressed:
+                        _isSending ? null : () => _pickSetupPhotosFromGallery(),
+                    icon: const Icon(Icons.photo_library_outlined),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('ai_input_field'),
+                      controller: _inputController,
+                      focusNode: _inputFocusNode,
+                      maxLines: compact ? 2 : 4,
+                      minLines: 1,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _sendMessage(),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        hintText: _selectedTech != null
+                            ? 'Ghi chú thêm rồi bấm gửi'
+                            : 'Hỏi thêm về máy này',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    key: const ValueKey('ai_send_button'),
+                    onTap: _isSending ? null : () => _sendMessage(),
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        gradient: _isSending ? null : AppTheme.aiGradient,
+                        color: _isSending ? Colors.grey.withAlpha(80) : null,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.arrow_upward_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -1736,7 +1528,8 @@ class _AiMessageBubble extends StatelessWidget {
       );
     }
 
-    final verdict = message.isError ? null : AiSessionVerdict.fromAiText(message.text);
+    final verdict =
+        message.isError ? null : AiSessionVerdict.fromAiText(message.text);
 
     final bubbleBody = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1749,8 +1542,8 @@ class _AiMessageBubble extends StatelessWidget {
                   : Icons.auto_awesome_rounded,
               size: 15,
               color: message.isError
-                  ? const Color(0xFFD6402F)
-                  : AppTheme.primaryBlue,
+                  ? AppTone.bad(isDark).fg
+                  : AppTheme.primaryOf(isDark),
             ),
             const SizedBox(width: 5),
             Text(
@@ -1759,8 +1552,8 @@ class _AiMessageBubble extends StatelessWidget {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 color: message.isError
-                    ? const Color(0xFFD6402F)
-                    : AppTheme.primaryBlue,
+                    ? AppTone.bad(isDark).fg
+                    : AppTheme.primaryOf(isDark),
               ),
             ),
             const Spacer(),
