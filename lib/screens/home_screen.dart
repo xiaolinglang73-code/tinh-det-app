@@ -10,12 +10,14 @@ import '../services/speed_storage.dart';
 import '../services/technology_storage.dart';
 import '../widgets/backup_restore_sheet.dart';
 import '../widgets/modern_controls.dart';
+import '../widgets/motion.dart';
 import 'ai_chat_screen.dart';
 import 'clearer_tech_screen.dart';
 import 'formula_screen.dart';
 import 'menu_screen.dart';
 import 'notebook_screen.dart';
 import 'speed_table_screen.dart';
+import '../widgets/vivid.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -66,11 +68,18 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
+    // Câu tóm tắt đầu trang cần có trước, không chờ bảng tốc độ lớn.
+    Future<List<AiChatSession>?> loadSessions() async {
+      final sessions = await attempt(AiChatStorage.instance.loadAllSessions);
+      if (mounted && sessions != null) setState(() => _sessions = sessions);
+      return sessions;
+    }
+
     final (techs, notes, speed, sessions, history) = await (
       attempt(TechnologyStorage.instance.loadAll),
       attempt(NoteStorage.instance.loadAll),
       attempt(SpeedStorage.instance.loadDataset),
-      attempt(AiChatStorage.instance.loadAllSessions),
+      loadSessions(),
       attempt(CalculationHistoryStorage.instance.loadAll),
     ).wait;
     if (!mounted) return;
@@ -161,6 +170,8 @@ class _HomeScreenState extends State<HomeScreen> {
         onOpenChecks: _openTodayChecks,
         onSearchSpeed: _searchSpeedTable,
         onStartCheck: () => _selectTab(_aiTab),
+        onOpenTechnologies: () => _selectTab(_clearerTab),
+        speedCount: _speedCount,
         onOpenBackup: _openBackupRestore,
       ),
       FormulaScreen(
@@ -173,22 +184,52 @@ class _HomeScreenState extends State<HomeScreen> {
       else
         const SizedBox.shrink(),
       if (_clearerOpened)
-        ClearerTechScreen(key: _clearerKey)
+        SectionScope(
+          section: AppSection.technology,
+          child: ClearerTechScreen(key: _clearerKey),
+        )
       else
         const SizedBox.shrink(),
-      NotebookScreen(key: _notebookKey, onDataChanged: _refreshCounts),
-      SpeedTableScreen(key: _speedScreenKey, onDataChanged: _refreshCounts),
+      SectionScope(
+        section: AppSection.notebook,
+        child: NotebookScreen(
+          key: _notebookKey,
+          onDataChanged: _refreshCounts,
+        ),
+      ),
+      SectionScope(
+        section: AppSection.speed,
+        child: SpeedTableScreen(
+          key: _speedScreenKey,
+          onDataChanged: _refreshCounts,
+        ),
+      ),
     ];
+    // Bàn phím mở thì cất thanh dưới, nhường chỗ cho ô nhập.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return AdaptivePhoneFrame(
       child: AmbientBackdrop(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          body: IndexedStack(index: _selectedIndex, children: pages),
-          bottomNavigationBar: IosBottomDock(
-            selectedIndex: _selectedIndex,
-            onSelect: _selectTab,
+          body: TabSwitchMotion(
+            index: _selectedIndex,
+            child: IndexedStack(
+              index: _selectedIndex,
+              children: [
+                // Tab đang ẩn thì dừng mọi chuyển động.
+                for (final (i, page) in pages.indexed)
+                  TickerMode(enabled: i == _selectedIndex, child: page),
+              ],
+            ),
           ),
+          extendBody: true,
+          bottomNavigationBar: keyboardOpen
+              ? null
+              : IosBottomDock(
+                  selectedIndex: _selectedIndex,
+                  onSelect: _selectTab,
+                ),
         ),
       ),
     );

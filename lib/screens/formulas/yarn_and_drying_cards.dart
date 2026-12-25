@@ -19,7 +19,7 @@ extension _FormulaCardBuilders on FormulaScreenState {
             ),
           ],
           selectedValue: _direction,
-          activeGradient: AppTheme.formulaGradient,
+          activeGradient: SectionStyle.of(context).gradient,
           onChanged: (value) {
             _updateUi(() {
               _direction = value;
@@ -89,7 +89,7 @@ extension _FormulaCardBuilders on FormulaScreenState {
               return QuickValuePill(
                 label: count,
                 selected: isSelected,
-                activeGradient: AppTheme.formulaGradient,
+                activeGradient: SectionStyle.of(context).gradient,
                 onTap: () => _applyQuickCount(count),
               );
             }).toList(),
@@ -187,7 +187,7 @@ extension _FormulaCardBuilders on FormulaScreenState {
   }
 
   Widget _buildStandardDryWeightCard(ThemeData theme, ColorScheme colorScheme) {
-    final dryWeightGradient = AppTheme.dryWeightGradient;
+    final dryWeightGradient = SectionStyle.of(context).gradient;
     final isFromCount =
         _dryWeightMode == StandardDryWeightInputMode.fromYarnCount;
 

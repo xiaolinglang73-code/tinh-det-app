@@ -12,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../utils/vietnamese_search.dart';
 import '../widgets/app_surface.dart';
 import '../widgets/modern_controls.dart';
+import '../widgets/vivid.dart';
 
 part 'speed_table_rows.dart';
 part 'speed_table_modals.dart';
@@ -808,31 +809,34 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                 Flexible(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _PickerPillButton(
-                          label: 'Tất cả',
-                          selected: selectedValue == null,
-                          onTap: () {
-                            onSelected(null);
-                            Navigator.pop(context);
-                          },
-                        ),
-                        ...keys.map((key) {
-                          final display = labelFormatter?.call(key) ?? key;
-                          final count = counts[key] ?? 0;
-                          return _PickerPillButton(
-                            label: '$display ($count)',
-                            selected: selectedValue == key,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _PickerPillButton(
+                            label: 'Tất cả',
+                            selected: selectedValue == null,
                             onTap: () {
-                              onSelected(key);
+                              onSelected(null);
                               Navigator.pop(context);
                             },
-                          );
-                        }),
-                      ],
+                          ),
+                          ...keys.map((key) {
+                            final display = labelFormatter?.call(key) ?? key;
+                            final count = counts[key] ?? 0;
+                            return _PickerPillButton(
+                              label: '$display ($count)',
+                              selected: selectedValue == key,
+                              onTap: () {
+                                onSelected(key);
+                                Navigator.pop(context);
+                              },
+                            );
+                          }),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -932,9 +936,8 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          titleSpacing: 20,
+        appBar: vividAppBar(
+          context,
           title: const Text('Bảng tốc độ'),
           actions: [
             RoundIconButton(
@@ -1035,6 +1038,78 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                 ],
               ),
           ],
+          search: _isLoading || _dataset.entries.isEmpty
+              ? null
+              : Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('speed_search_field'),
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            size: 19,
+                          ),
+                          hintText: 'Mã hàng, số máy, tốc độ',
+                          suffixIcon: _query.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(
+                                    Icons.cancel_rounded,
+                                    size: 18,
+                                  ),
+                                  onPressed: () {
+                                    _searchDebounce?.cancel();
+                                    _searchController.clear();
+                                  },
+                                )
+                              : null,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Tooltip(
+                      message:
+                          _showFilterBar ? 'Thu gọn thanh lọc' : 'Mở thanh lọc',
+                      child: GestureDetector(
+                        key: const ValueKey('speed_toggle_filter_bar'),
+                        onTap: () {
+                          setState(() {
+                            _showFilterBar = !_showFilterBar;
+                          });
+                        },
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: _hasActiveFilters
+                                ? SectionStyle.of(context).fill
+                                : AppTheme.fillOf(isDark),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusControl,
+                            ),
+                            border: Border.all(
+                              color: _hasActiveFilters
+                                  ? SectionStyle.of(context).fill
+                                  : AppTheme.lineOf(isDark),
+                            ),
+                          ),
+                          child: Icon(
+                            _showFilterBar
+                                ? Icons.filter_list_off_rounded
+                                : Icons.tune_rounded,
+                            size: 21,
+                            color: _hasActiveFilters
+                                ? Colors.white
+                                : AppTheme.inkOf(isDark),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
         ),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -1044,14 +1119,15 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                     builder: (context, constraints) {
                       // Khi bàn phím mở hoặc xoay ngang, chỉ ghim ô tìm; phần còn lại
                       // cuộn cùng danh sách và ẩn hẳn lúc đang gõ để thấy kết quả.
-                      final compact =
-                          constraints.maxHeight < kCompactBodyHeight;
+                      final compact = constraints.maxHeight -
+                              MediaQuery.paddingOf(context).bottom <
+                          kCompactBodyHeight - 60;
                       final above = <Widget>[
                         if (_dataset.sourceFileName.isNotEmpty &&
                             _query.isEmpty)
                           Padding(
                             key: const ValueKey('speed_source_bar'),
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
                             child: Row(
                               children: [
                                 Icon(
@@ -1083,8 +1159,9 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                                         vertical: 2.5,
                                       ),
                                       decoration: BoxDecoration(
-                                        color:
-                                            AppTheme.primaryOf(isDark).withAlpha(22),
+                                        color: SectionStyle.of(context)
+                                            .tint
+                                            .withAlpha(22),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Text(
@@ -1094,7 +1171,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
-                                          color: AppTheme.primaryOf(isDark),
+                                          color: SectionStyle.of(context).tint,
                                         ),
                                       ),
                                     ),
@@ -1348,7 +1425,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
-                                        color: AppTheme.primaryOf(isDark),
+                                        color: SectionStyle.of(context).tint,
                                       ),
                                     ),
                                   ],
@@ -1374,7 +1451,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                                             ? Icons.table_rows_rounded
                                             : Icons.view_agenda_outlined,
                                         size: 17,
-                                        color: AppTheme.primaryOf(isDark),
+                                        color: SectionStyle.of(context).tint,
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
@@ -1382,7 +1459,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
-                                          color: AppTheme.primaryOf(isDark),
+                                          color: SectionStyle.of(context).tint,
                                         ),
                                       ),
                                     ],
@@ -1396,75 +1473,6 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                       return Column(
                         children: [
                           if (!compact) ...above,
-                          Padding(
-                            key: const ValueKey('speed_search_bar'),
-                            padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    key: const ValueKey('speed_search_field'),
-                                    controller: _searchController,
-                                    focusNode: _searchFocusNode,
-                                    textInputAction: TextInputAction.search,
-                                    decoration: InputDecoration(
-                                      prefixIcon: const Icon(
-                                        Icons.search_rounded,
-                                        size: 19,
-                                      ),
-                                      hintText: 'Mã hàng, số máy, tốc độ',
-                                      suffixIcon: _query.isNotEmpty
-                                          ? IconButton(
-                                              icon: const Icon(
-                                                Icons.cancel_rounded,
-                                                size: 18,
-                                              ),
-                                              onPressed: () {
-                                                _searchDebounce?.cancel();
-                                                _searchController.clear();
-                                              },
-                                            )
-                                          : null,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 7),
-                                Tooltip(
-                                  message: _showFilterBar
-                                      ? 'Thu gọn thanh lọc'
-                                      : 'Mở thanh lọc',
-                                  child: GestureDetector(
-                                    key: const ValueKey(
-                                        'speed_toggle_filter_bar'),
-                                    onTap: () {
-                                      setState(() {
-                                        _showFilterBar = !_showFilterBar;
-                                      });
-                                    },
-                                    child: Container(
-                                      width: 48,
-                                      height: 48,
-                                      decoration: BoxDecoration(
-                                        color: _hasActiveFilters
-                                            ? AppTheme.spec.primary
-                                            : AppTheme.fillOf(isDark),
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                      child: Icon(
-                                        _showFilterBar
-                                            ? Icons.filter_list_off_rounded
-                                            : Icons.tune_rounded,
-                                        size: 21,
-                                        color: _hasActiveFilters
-                                            ? Colors.white
-                                            : AppTheme.inkOf(isDark),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                           if (!compact) ...below,
                           Expanded(
                             key: const ValueKey('speed_results_area'),
@@ -1534,7 +1542,9 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
             child: ListView.builder(
               controller: _scrollController,
               scrollCacheExtent: const ScrollCacheExtent.pixels(600),
-              padding: const EdgeInsets.only(bottom: 24),
+              padding: EdgeInsets.only(
+                bottom: 24 + MediaQuery.paddingOf(context).bottom,
+              ),
               itemCount: filtered.length + headerCount,
               itemBuilder: (context, index) {
                 if (index < headerCount) {
@@ -1616,7 +1626,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  gradient: AppTheme.speedGradient,
+                  gradient: SectionStyle.of(context).gradient,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Icon(
@@ -1646,7 +1656,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
               GradientPillButton(
                 label: 'Chọn file Excel (.xlsx)',
                 icon: Icons.upload_file_rounded,
-                gradient: AppTheme.speedGradient,
+                gradient: SectionStyle.of(context).gradient,
                 onPressed: _isImporting ? null : _importFromExcel,
               ),
               const SizedBox(height: 8),

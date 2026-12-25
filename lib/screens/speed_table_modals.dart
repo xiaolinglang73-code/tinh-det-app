@@ -97,7 +97,7 @@ class _ImportSheetPickerModalState extends State<_ImportSheetPickerModal> {
                 const SizedBox(height: 12),
                 IosSegmentedSwitch<bool>(
                   selectedValue: _replaceExisting,
-                  activeGradient: AppTheme.speedGradient,
+                  activeGradient: SectionStyle.of(context).gradient,
                   onChanged: (val) => setState(() => _replaceExisting = val),
                   options: const [
                     IosSegmentOption(value: true, label: 'Thay thế bảng cũ'),
@@ -146,7 +146,7 @@ class _ImportSheetPickerModalState extends State<_ImportSheetPickerModal> {
                             }
                           });
                         },
-                        activeColor: AppTheme.spec.primary,
+                        activeColor: SectionStyle.of(context).fill,
                         title: Row(
                           children: [
                             Flexible(
@@ -208,7 +208,7 @@ class _ImportSheetPickerModalState extends State<_ImportSheetPickerModal> {
                       label:
                           'Nhập (${_selectedSheets.length} bảng • ~$_selectedEstimatedRows dòng)',
                       icon: Icons.check_circle_outline_rounded,
-                      gradient: AppTheme.speedGradient,
+                      gradient: SectionStyle.of(context).gradient,
                       onPressed: _selectedSheets.isEmpty
                           ? null
                           : () {
@@ -331,7 +331,7 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        gradient: AppTheme.speedGradient,
+                        gradient: SectionStyle.of(context).gradient,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Column(
@@ -359,41 +359,43 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: fields
-                    .map(
-                      (f) => Container(
-                        constraints: const BoxConstraints(minWidth: 145),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.fillOf(isDark),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              f.label,
-                              style: theme.textTheme.labelSmall,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              f.value,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+              LayoutBuilder(
+                builder: (context, box) => Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: fields
+                      .map(
+                        (f) => Container(
+                          width: (box.maxWidth - 8) / 2,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.fillOf(isDark),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                f.label,
+                                style: theme.textTheme.labelSmall,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 2),
+                              Text(
+                                f.value,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    )
-                    .toList(),
+                      )
+                      .toList(),
+                ),
               ),
               const SizedBox(height: 18),
               Wrap(
@@ -490,7 +492,7 @@ class _SpeedDetailBottomSheet extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontFeatures: const [FontFeature.tabularFigures()],
-                            color: AppTheme.primaryOf(isDark),
+                            color: SectionStyle.of(context).tint,
                           ),
                         ),
                       ],
@@ -769,7 +771,7 @@ class _SpeedEntryFormModalState extends State<_SpeedEntryFormModal> {
                         child: GradientPillButton(
                           label: 'Lưu dòng',
                           icon: Icons.save_rounded,
-                          gradient: AppTheme.speedGradient,
+                          gradient: SectionStyle.of(context).gradient,
                           onPressed: _save,
                         ),
                       ),

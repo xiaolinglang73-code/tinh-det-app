@@ -13,6 +13,7 @@ import '../widgets/photo_attachment_tile.dart';
 import '../widgets/unsaved_changes_guard.dart';
 import '../widgets/zoomable_photo_gallery.dart';
 import 'tech_camera_screen.dart';
+import '../widgets/vivid.dart';
 
 class TechnologyFormScreen extends StatefulWidget {
   final TechnologyItem? existingItem;
@@ -231,8 +232,7 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final totalImages = _retainedFileNames.length + _newImagePaths.length;
     final cardBg = isDark ? AppTheme.night : AppTheme.paper;
-    final borderColor =
-        AppTheme.lineOf(isDark);
+    final borderColor = AppTheme.lineOf(isDark);
 
     return UnsavedChangesGuard(
       watch: [_nameController, _noteController],
@@ -243,12 +243,15 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
           child: AmbientBackdrop(
             child: Scaffold(
               backgroundColor: Colors.transparent,
-              appBar: AppBar(
-                backgroundColor: Colors.transparent,
+              appBar: vividAppBar(
+                context,
+                automaticallyImplyLeading: true,
+                titleSpacing: 0,
                 title: Text(
                   _isEditing ? 'Sửa công nghệ' : 'Lưu công nghệ mới',
                   style: const TextStyle(
-                    fontSize: 20,
+                    fontSize: 21,
+                    color: Colors.white,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -264,7 +267,7 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                       _isPinned
                           ? Icons.star_rounded
                           : Icons.star_border_rounded,
-                      color: _isPinned ? AppTheme.amberAccent : null,
+                      color: _isPinned ? AppTheme.thread : null,
                       size: 24,
                     ),
                   ),
@@ -276,7 +279,7 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                   Form(
                     key: _formKey,
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                       children: [
                         // KHỐI 1: Dải ảnh công nghệ gọn gàng (Compact Filmstrip)
                         Container(
@@ -297,7 +300,8 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                                         Container(
                                           padding: const EdgeInsets.all(6),
                                           decoration: BoxDecoration(
-                                            gradient: AppTheme.techGradient,
+                                            gradient: SectionStyle.of(context)
+                                                .gradient,
                                             borderRadius:
                                                 BorderRadius.circular(9),
                                           ),
@@ -330,7 +334,9 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: totalImages > 0
-                                          ? AppTheme.violetAccent.withAlpha(32)
+                                          ? SectionStyle.of(context)
+                                              .tint
+                                              .withAlpha(32)
                                           : AppTheme.fillOf(isDark),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
@@ -342,7 +348,7 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
                                         color: totalImages > 0
-                                            ? AppTheme.violetAccent
+                                            ? SectionStyle.of(context).tint
                                             : colorScheme.onSurfaceVariant,
                                       ),
                                     ),
@@ -502,7 +508,8 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                                   return QuickValuePill(
                                     label: tagName,
                                     selected: selected,
-                                    activeGradient: AppTheme.techGradient,
+                                    activeGradient:
+                                        SectionStyle.of(context).gradient,
                                     onTap: () {
                                       setState(() {
                                         _selectedTag = selected ? '' : tagName;
@@ -546,7 +553,7 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
                                     ? 'Cập nhật công nghệ'
                                     : 'Lưu công nghệ${totalImages > 0 ? " ($totalImages ảnh)" : ""}'),
                             icon: Icons.check_circle_outline_rounded,
-                            gradient: AppTheme.techGradient,
+                            gradient: SectionStyle.of(context).gradient,
                             onPressed: _isSaving ? null : _save,
                           ),
                         ),
@@ -584,16 +591,13 @@ class _CompactMediaTrigger extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        gradient: isPrimary ? AppTheme.techGradient : null,
-        color: isPrimary
-            ? null
-            : AppTheme.fillOf(isDark),
+        gradient: isPrimary ? SectionStyle.of(context).gradient : null,
+        color: isPrimary ? null : AppTheme.fillOf(isDark),
         borderRadius: BorderRadius.circular(16),
         border: isPrimary
             ? null
             : Border.all(
-                color:
-                    AppTheme.lineOf(isDark),
+                color: AppTheme.lineOf(isDark),
               ),
       ),
       child: Material(
@@ -612,7 +616,7 @@ class _CompactMediaTrigger extends StatelessWidget {
                   size: 22,
                   color: isPrimary
                       ? Colors.white
-                      : (AppTheme.primaryOf(isDark)),
+                      : (SectionStyle.of(context).tint),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -622,9 +626,7 @@ class _CompactMediaTrigger extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: isPrimary
-                        ? Colors.white
-                        : AppTheme.inkOf(isDark),
+                    color: isPrimary ? Colors.white : AppTheme.inkOf(isDark),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -634,9 +636,8 @@ class _CompactMediaTrigger extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11,
-                    color: isPrimary
-                        ? Colors.white70
-                        : AppTheme.mutedOf(isDark),
+                    color:
+                        isPrimary ? Colors.white70 : AppTheme.mutedOf(isDark),
                   ),
                 ),
               ],
@@ -671,10 +672,8 @@ class _MiniAddPhotoTile extends StatelessWidget {
         width: 78,
         height: 104,
         decoration: BoxDecoration(
-          gradient: isAccent ? AppTheme.techGradient : null,
-          color: isAccent
-              ? null
-              : AppTheme.fillOf(isDark),
+          gradient: isAccent ? SectionStyle.of(context).gradient : null,
+          color: isAccent ? null : AppTheme.fillOf(isDark),
           borderRadius: BorderRadius.circular(16),
           border: isAccent
               ? null
@@ -688,9 +687,7 @@ class _MiniAddPhotoTile extends StatelessWidget {
             Icon(
               icon,
               size: 22,
-              color: isAccent
-                  ? Colors.white
-                  : (AppTheme.primaryOf(isDark)),
+              color: isAccent ? Colors.white : (SectionStyle.of(context).tint),
             ),
             const SizedBox(height: 6),
             Text(
@@ -699,9 +696,7 @@ class _MiniAddPhotoTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: isAccent
-                    ? Colors.white
-                    : AppTheme.inkOf(isDark),
+                color: isAccent ? Colors.white : AppTheme.inkOf(isDark),
               ),
             ),
           ],

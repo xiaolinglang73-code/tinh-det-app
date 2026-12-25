@@ -6,7 +6,11 @@ import '../models/calculation_history.dart';
 import '../models/formula_definition.dart';
 import '../services/app_preferences_storage.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/app_surface.dart';
+import '../widgets/modern_controls.dart';
+import '../widgets/motion.dart';
+import '../widgets/vivid.dart';
 
 /// Trang chủ: tình hình kiểm máy trong ngày, công thức hay dùng, phép tính gần nhất.
 class MenuScreen extends StatelessWidget {
@@ -19,6 +23,8 @@ class MenuScreen extends StatelessWidget {
   final ValueChanged<AiSessionVerdict> onOpenChecks;
   final VoidCallback onSearchSpeed;
   final VoidCallback onStartCheck;
+  final VoidCallback onOpenTechnologies;
+  final int speedCount;
   final VoidCallback? onOpenBackup;
 
   const MenuScreen({
@@ -30,6 +36,8 @@ class MenuScreen extends StatelessWidget {
     required this.onOpenChecks,
     required this.onSearchSpeed,
     required this.onStartCheck,
+    required this.onOpenTechnologies,
+    this.speedCount = 0,
     this.onOpenBackup,
   });
 
@@ -68,7 +76,6 @@ class MenuScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final summary = ShiftSummary.of(sessions, DateTime.now());
     final last = history.isEmpty ? null : history.first;
 
@@ -77,99 +84,108 @@ class MenuScreen extends StatelessWidget {
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: ListView(
-          padding: EdgeInsets.zero,
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
-            _HomeHeader(
-              headline: summary.headline,
+            _HomeHero(
+              summary: summary,
               onSettings: () => _openSettings(context),
               onSearch: onSearchSpeed,
+              onOpenChecks: onOpenChecks,
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _StartCheckButton(onTap: onStartCheck),
-                  const SizedBox(height: 18),
-                  _SectionTitle(
-                    title: 'Đã kiểm hôm nay',
-                    trailing: Text(
-                      '${summary.total} máy',
-                      style: theme.textTheme.bodySmall,
+                  FadeSlideIn(
+                    order: 2,
+                    child: _StartCheckButton(onTap: onStartCheck),
+                  ),
+                  const SizedBox(height: 12),
+                  FadeSlideIn(
+                    order: 3,
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _LookupTile(
+                            section: AppSection.technology,
+                            icon: Icons.tune_rounded,
+                            label: 'Tra công nghệ',
+                            detail: 'USTER, LOEPFE',
+                            onTap: onOpenTechnologies,
+                          ),
+                          const SizedBox(width: 12),
+                          _LookupTile(
+                            section: AppSection.speed,
+                            icon: Icons.speed_rounded,
+                            label: 'Tra tốc độ',
+                            detail: speedCount > 0
+                                ? '$speedCount dòng'
+                                : 'Theo mã, theo máy',
+                            onTap: onSearchSpeed,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  Row(
-                    children: [
-                      _VerdictStat(
-                        count: summary.matched,
-                        label: 'Khớp',
-                        icon: Icons.check_rounded,
-                        tone: AppTone.ok(isDark),
-                        onTap: () =>
-                            onOpenChecks(AiSessionVerdict.matched),
-                      ),
-                      const SizedBox(width: 8),
-                      _VerdictStat(
-                        count: summary.mismatch,
-                        label: 'Có lệch',
-                        icon: Icons.close_rounded,
-                        tone: AppTone.bad(isDark),
-                        onTap: () =>
-                            onOpenChecks(AiSessionVerdict.mismatch),
-                      ),
-                      const SizedBox(width: 8),
-                      _VerdictStat(
-                        count: summary.unclear,
-                        label: 'Chưa rõ',
-                        icon: Icons.priority_high_rounded,
-                        tone: AppTone.warn(isDark),
-                        onTap: () =>
-                            onOpenChecks(AiSessionVerdict.unclear),
-                      ),
-                    ],
-                  ),
                   const SizedBox(height: 14),
-                  _SectionTitle(
-                    title: 'Hay dùng',
-                    trailing: TextButton(
-                      onPressed: onOpenAllFormulas,
-                      child: Text(
-                        '${FormulaDefinition.catalog.length} công thức',
+                  FadeSlideIn(
+                    order: 3,
+                    child: _SectionTitle(
+                      title: 'Hay dùng',
+                      trailing: TextButton(
+                        onPressed: onOpenAllFormulas,
+                        child: Text(
+                          '${FormulaDefinition.catalog.length} công thức',
+                        ),
                       ),
                     ),
                   ),
                   for (var i = 0; i < 4; i += 2) ...[
-                    if (i > 0) const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        _FormulaTile(
-                          formula: _frequent[i],
-                          onTap: onSelectFormula,
-                        ),
-                        const SizedBox(width: 8),
-                        _FormulaTile(
-                          formula: _frequent[i + 1],
-                          onTap: onSelectFormula,
-                        ),
-                      ],
+                    if (i > 0) const SizedBox(height: 10),
+                    FadeSlideIn(
+                      order: 3 + i ~/ 2,
+                      child: Row(
+                        children: [
+                          _FormulaTile(
+                            formula: _frequent[i],
+                            onTap: onSelectFormula,
+                          ),
+                          const SizedBox(width: 10),
+                          _FormulaTile(
+                            formula: _frequent[i + 1],
+                            onTap: onSelectFormula,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                   if (last != null) ...[
-                    const SizedBox(height: 20),
-                    const Divider(height: 1),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Phép tính vừa lưu',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(last.inputSummary, style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 4),
-                    Text(
-                      last.resultSummary,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: AppTheme.primaryOf(isDark),
-                        fontWeight: FontWeight.w800,
+                    const SizedBox(height: 10),
+                    AppSurface(
+                      filled: true,
+                      padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Phép tính vừa lưu',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            last.resultSummary,
+                            style: theme.textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            last.inputSummary,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -183,105 +199,160 @@ class MenuScreen extends StatelessWidget {
   }
 }
 
-class _HomeHeader extends StatelessWidget {
-  final String headline;
+/// Đầu trang chủ: nền sợi chạy, câu tóm tắt, vòng kết quả và thẻ số liệu.
+class _HomeHero extends StatelessWidget {
+  final ShiftSummary summary;
   final VoidCallback onSettings;
   final VoidCallback onSearch;
+  final ValueChanged<AiSessionVerdict> onOpenChecks;
 
-  const _HomeHeader({
-    required this.headline,
+  const _HomeHero({
+    required this.summary,
     required this.onSettings,
     required this.onSearch,
+    required this.onOpenChecks,
   });
+
+  static String _today() {
+    const days = [
+      'Thứ Hai',
+      'Thứ Ba',
+      'Thứ Tư',
+      'Thứ Năm',
+      'Thứ Sáu',
+      'Thứ Bảy',
+      'Chủ Nhật',
+    ];
+    final now = DateTime.now();
+    return '${days[now.weekday - 1]}, ${now.day} tháng ${now.month}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppTheme.spec.primary,
-      child: CustomPaint(
-        painter: const YarnPainter(),
-        child: SafeArea(
+    const white = Colors.white;
+    return Stack(
+      children: [
+        // Thẻ số liệu nằm vắt qua mép dưới của nền màu.
+        const Positioned.fill(
+          bottom: 58,
+          child: ClipRRect(
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
+            child: WeaveBackdrop(),
+          ),
+        ),
+        SafeArea(
           bottom: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    const Expanded(
-                      child: Text(
-                        'YIDOAN',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    const AppLogo(size: 42),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'YIDOAN',
+                            style: TextStyle(
+                              color: white,
+                              fontSize: 15.5,
+                              height: 1.25,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            _today(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: white, fontSize: 13),
+                          ),
+                        ],
                       ),
                     ),
-                    IconButton(
-                      key: const ValueKey('settings_button'),
-                      tooltip: 'Cài đặt và sao lưu',
-                      onPressed: onSettings,
-                      style: IconButton.styleFrom(
-                        fixedSize: const Size.square(44),
-                        backgroundColor: AppTheme.ink.withValues(alpha: 0.38),
-                        foregroundColor: Colors.white,
+                    OnVivid(
+                      child: RoundIconButton(
+                        key: const ValueKey('settings_button'),
+                        tooltip: 'Cài đặt và sao lưu',
+                        icon: Icons.settings_outlined,
+                        onPressed: onSettings,
                       ),
-                      icon: const Icon(Icons.settings_outlined, size: 21),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  headline,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 30,
-                    height: 1.14,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
+                const SizedBox(height: 22),
+                FadeSlideIn(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          summary.headline,
+                          style: const TextStyle(
+                            color: white,
+                            fontSize: 26,
+                            height: 1.16,
+                            letterSpacing: -0.7,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      ResultRing(
+                        size: 94,
+                        parts: [
+                          (summary.matched, const Color(0xFF4BE8A8)),
+                          (summary.mismatch, const Color(0xFFFF8272)),
+                          (summary.unclear, const Color(0xFFFFD257)),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 AppPressable(
                   onTap: onSearch,
                   child: Container(
                     key: const ValueKey('home_search'),
-                    height: 50,
+                    constraints: const BoxConstraints(minHeight: 50),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(25),
+                      color: white.withValues(alpha: 0.2),
+                      borderRadius:
+                          BorderRadius.circular(AppTheme.radiusControl),
+                      border: Border.all(color: white.withValues(alpha: 0.28)),
                     ),
                     child: const Row(
                       children: [
-                        Icon(
-                          Icons.search_rounded,
-                          size: 21,
-                          color: AppTheme.iosSecondaryLabelLight,
-                        ),
+                        Icon(Icons.search_rounded, size: 22, color: white),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'Tìm mã hàng, số máy',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppTheme.iosSecondaryLabelLight,
-                              fontSize: 15,
-                            ),
+                            style: TextStyle(color: white, fontSize: 15.5),
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
+                const SizedBox(height: 16),
+                FadeSlideIn(
+                  order: 1,
+                  child: _TodayCard(
+                    summary: summary,
+                    onOpenChecks: onOpenChecks,
+                  ),
+                ),
               ],
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -352,6 +423,124 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
+/// Số máy khớp, lệch, chưa rõ trong ngày. Bấm để mở đúng danh sách.
+class _TodayCard extends StatelessWidget {
+  final ShiftSummary summary;
+  final ValueChanged<AiSessionVerdict> onOpenChecks;
+
+  const _TodayCard({required this.summary, required this.onOpenChecks});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final parts = [
+      (
+        AiSessionVerdict.matched,
+        summary.matched,
+        'Khớp',
+        Icons.check_rounded,
+        AppTone.ok(isDark),
+      ),
+      (
+        AiSessionVerdict.mismatch,
+        summary.mismatch,
+        'Có lệch',
+        Icons.close_rounded,
+        AppTone.bad(isDark),
+      ),
+      (
+        AiSessionVerdict.unclear,
+        summary.unclear,
+        'Chưa rõ',
+        Icons.priority_high_rounded,
+        AppTone.warn(isDark),
+      ),
+    ];
+
+    return AppSurface(
+      filled: true,
+      borderRadius: 26,
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Đã kiểm hôm nay', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final (i, (verdict, count, label, icon, tone))
+                  in parts.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    child: AppPressable(
+                      onTap: () => onOpenChecks(verdict),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(11, 10, 9, 9),
+                        decoration: BoxDecoration(
+                          color: tone.bg,
+                          borderRadius: BorderRadius.circular(17),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: CountUpText(
+                                      count,
+                                      style: TextStyle(
+                                        color: tone.fg,
+                                        fontSize: 28,
+                                        height: 1.1,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.8,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    color: tone.fg,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(icon, size: 17, color: tone.bg),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: tone.fg,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Việc chính của app. Màu vàng chỉ dành cho nút chụp ảnh kiểm máy.
 class _StartCheckButton extends StatelessWidget {
   final VoidCallback onTap;
@@ -366,39 +555,52 @@ class _StartCheckButton extends StatelessWidget {
         key: const ValueKey('start_check_button'),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+          padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
           decoration: BoxDecoration(
-            color: AppTheme.thread,
-            borderRadius: BorderRadius.circular(18),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFFE53D), Color(0xFFFFC400)],
+            ),
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x47FFC400),
+                blurRadius: 24,
+                offset: Offset(0, 10),
+              ),
+            ],
           ),
           child: const Row(
             children: [
-              Icon(
-                Icons.photo_camera_outlined,
-                color: AppTheme.ink,
-                size: 26,
-              ),
-              SizedBox(width: 13),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Kiểm máy bằng ảnh',
+                      'Kiểm máy\nbằng ảnh',
                       style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 24,
+                        height: 1.12,
+                        letterSpacing: -0.7,
+                        fontWeight: FontWeight.w800,
                         color: AppTheme.ink,
                       ),
                     ),
+                    SizedBox(height: 7),
                     Text(
-                      'Chụp Đơn và màn hình máy, AI tự so',
-                      style: TextStyle(fontSize: 13, color: AppTheme.ink),
+                      'Chụp Đơn và màn hình, AI tự so',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.3,
+                        color: AppTheme.ink,
+                      ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: AppTheme.ink),
+              SizedBox(width: 12),
+              ScanIllustration(size: 96),
             ],
           ),
         ),
@@ -407,62 +609,76 @@ class _StartCheckButton extends StatelessWidget {
   }
 }
 
-class _VerdictStat extends StatelessWidget {
-  final int count;
-  final String label;
+class _LookupTile extends StatelessWidget {
+  final AppSection section;
   final IconData icon;
-  final AppTone tone;
+  final String label;
+  final String detail;
   final VoidCallback onTap;
 
-  const _VerdictStat({
-    required this.count,
-    required this.label,
+  const _LookupTile({
+    required this.section,
     required this.icon,
-    required this.tone,
+    required this.label,
+    required this.detail,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final style = SectionStyle.forSection(section, false);
     return Expanded(
-      child: AppPressable(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: tone.bg,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '$count',
-                      style: TextStyle(
-                        color: tone.fg,
-                        fontSize: 28,
-                        height: 1.1,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  Icon(icon, size: 21, color: tone.fg),
-                ],
-              ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  color: tone.fg,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+      child: Semantics(
+        button: true,
+        child: AppPressable(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              gradient: style.gradient,
+              borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+              boxShadow: [
+                BoxShadow(
+                  color: style.fill.withAlpha(66),
+                  blurRadius: 20,
+                  offset: const Offset(0, 9),
                 ),
-              ),
-            ],
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Icon(icon, size: 26, color: Colors.white),
+                    const Icon(
+                      Icons.arrow_outward_rounded,
+                      size: 19,
+                      color: Colors.white,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16.5,
+                    height: 1.2,
+                    letterSpacing: -0.3,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -484,11 +700,16 @@ class _FormulaTile extends StatelessWidget {
         onTap: () => onTap(formula.id),
         child: AppSurface(
           filled: true,
-          borderRadius: 16,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              VividIcon(
+                icon: formula.icon,
+                style: SectionStyle.of(context),
+                size: 38,
+              ),
+              const SizedBox(height: 12),
               Text(
                 formula.shortTitle,
                 maxLines: 1,
@@ -655,8 +876,15 @@ class _ModeChoiceChip extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
-            color: selected ? AppTheme.spec.primary : AppTheme.fillOf(isDark),
-            borderRadius: BorderRadius.circular(16),
+            color: selected
+                ? SectionStyle.of(context).fill
+                : AppTheme.fillOf(isDark),
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+            border: Border.all(
+              color: selected
+                  ? SectionStyle.of(context).fill
+                  : AppTheme.lineOf(isDark),
+            ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -692,7 +920,6 @@ class _PaletteRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     return AppPressable(
       onTap: () => AppPreferencesStorage.instance.setPalette(palette),
       child: Padding(
@@ -718,7 +945,7 @@ class _PaletteRow extends StatelessWidget {
               Icon(
                 Icons.check_rounded,
                 size: 22,
-                color: AppTheme.primaryOf(isDark),
+                color: SectionStyle.of(context).tint,
               ),
           ],
         ),

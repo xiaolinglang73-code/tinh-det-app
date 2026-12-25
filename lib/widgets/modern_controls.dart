@@ -1,8 +1,12 @@
+import 'dart:ui';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import 'app_surface.dart';
+import 'motion.dart';
+import 'vivid.dart';
 
 /// Vùng nội dung thấp hơn mức này (bàn phím mở, xoay ngang) thì chuyển bố cục gọn.
 const double kCompactBodyHeight = 460;
@@ -29,7 +33,8 @@ class IosSegmentedSwitch<T> extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: AppTheme.fillOf(isDark),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        border: AppTheme.hairline(isDark),
       ),
       child: Row(
         children: [
@@ -51,10 +56,10 @@ class IosSegmentedSwitch<T> extends StatelessWidget {
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     decoration: BoxDecoration(
-                      color: opt.value == selectedValue
-                          ? AppTheme.spec.primary
-                          : AppTheme.spec.primary.withAlpha(0),
-                      borderRadius: BorderRadius.circular(12),
+                      gradient: opt.value == selectedValue
+                          ? SectionStyle.of(context).gradient
+                          : null,
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
                       opt.label,
@@ -117,7 +122,14 @@ class GradientPillButton extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: compact ? 15 : 20),
           decoration: BoxDecoration(
             gradient: gradient,
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+            boxShadow: [
+              BoxShadow(
+                color: gradient.colors.first.withAlpha(80),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -146,7 +158,7 @@ class GradientPillButton extends StatelessWidget {
   }
 }
 
-/// Nút tròn chỉ có icon trên thanh tiêu đề.
+/// Nút vuông bo góc chỉ có icon trên thanh tiêu đề.
 class RoundIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -164,14 +176,32 @@ class RoundIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onVivid = OnVivid.of(context);
+    final style = SectionStyle.of(context);
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
       style: IconButton.styleFrom(
         fixedSize: const Size.square(44),
-        backgroundColor:
-            primary ? AppTheme.spec.primary : AppTheme.fillOf(isDark),
-        foregroundColor: primary ? Colors.white : AppTheme.inkOf(isDark),
+        backgroundColor: onVivid
+            ? Colors.white.withValues(alpha: primary ? 1 : 0.2)
+            : primary
+                ? style.fill
+                : AppTheme.fillOf(isDark),
+        disabledBackgroundColor:
+            onVivid ? Colors.white.withValues(alpha: 0.12) : null,
+        foregroundColor: onVivid
+            ? (primary ? style.fill : Colors.white)
+            : primary
+                ? Colors.white
+                : AppTheme.inkOf(isDark),
+        disabledForegroundColor: onVivid ? Colors.white70 : null,
+        side: primary || onVivid
+            ? null
+            : BorderSide(color: AppTheme.lineOf(isDark)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        ),
       ),
       icon: Icon(icon, size: 21),
     );
@@ -211,12 +241,16 @@ class QuickValuePill extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 170),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
           decoration: BoxDecoration(
-            color: selected
-                ? activeGradient?.colors.first ?? AppTheme.spec.primary
-                : AppTheme.fillOf(isDark),
-            borderRadius: BorderRadius.circular(20),
+            gradient: selected
+                ? activeGradient ?? SectionStyle.of(context).gradient
+                : null,
+            color: selected ? null : AppTheme.fillOf(isDark),
+            borderRadius: BorderRadius.circular(AppTheme.radiusChip),
+            border: Border.all(
+              color: selected ? Colors.transparent : AppTheme.lineOf(isDark),
+            ),
           ),
           child: Text.rich(
             TextSpan(
@@ -280,7 +314,15 @@ class AdaptivePhoneFrame extends StatelessWidget {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 450),
-              child: ClipRect(child: child),
+              child: ClipRect(
+                // Khung đã nằm giữa, không chừa thêm lề tai thỏ hai bên.
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: true,
+                  removeRight: true,
+                  child: child,
+                ),
+              ),
             ),
           ),
         );
@@ -300,7 +342,8 @@ class IosBottomDock extends StatelessWidget {
     required this.onSelect,
   });
 
-  static const List<({String label, IconData icon, IconData activeIcon})> _items = [
+  static const List<({String label, IconData icon, IconData activeIcon})>
+      _items = [
     (
       label: 'Trang chủ',
       icon: Icons.home_outlined,
@@ -333,10 +376,20 @@ class IosBottomDock extends StatelessWidget {
     ),
   ];
 
+  static const List<AppSection> _sections = [
+    AppSection.main,
+    AppSection.main,
+    AppSection.main,
+    AppSection.technology,
+    AppSection.notebook,
+    AppSection.speed,
+  ];
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeColor = AppTheme.primaryOf(isDark);
+    final active = SectionStyle.forSection(_sections[selectedIndex], isDark);
+    final activeColor = active.tint;
 
     Widget item(int index) {
       final selected = index == selectedIndex;
@@ -354,35 +407,45 @@ class IosBottomDock extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
+                SizedBox(
                   width: 46,
                   height: 32,
-                  decoration: BoxDecoration(
-                    color: AppTheme.spec.primary.withAlpha(selected ? 255 : 0),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    selected ? _items[index].activeIcon : _items[index].icon,
-                    size: 22,
-                    color: selected ? Colors.white : color,
+                  child: PopOnChange(
+                    trigger: selected,
+                    from: selected ? 0.72 : 1,
+                    // Đổi màu cùng nhịp với nền trượt tới, không trắng trên trắng.
+                    child: TweenAnimationBuilder<Color?>(
+                      tween: ColorTween(
+                        begin: AppTheme.mutedOf(isDark),
+                        end: selected ? Colors.white : color,
+                      ),
+                      duration: Motion.of(context, Motion.quick),
+                      builder: (_, tint, __) => Icon(
+                        selected
+                            ? _items[index].activeIcon
+                            : _items[index].icon,
+                        size: 22,
+                        color: tint,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _items[index].label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: color,
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _items[index].label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                        color: color,
+                      ),
                     ),
                   ),
-                ),
                 ),
               ],
             ),
@@ -394,17 +457,71 @@ class IosBottomDock extends StatelessWidget {
     // Sáu tab chật ngang nên chữ ở đây chỉ phóng to vừa phải.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.15,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: isDark ? AppTheme.night : AppTheme.paper,
-          border: Border(top: BorderSide(color: AppTheme.lineOf(isDark))),
-        ),
-        child: SafeArea(
-          top: false,
-          minimum: const EdgeInsets.only(bottom: 8),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(4, 9, 4, 0),
-            child: Row(children: List.generate(_items.length, item)),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: [
+                BoxShadow(
+                  color: isDark
+                      ? const Color(0x8A000000)
+                      : active.fill.withAlpha(48),
+                  blurRadius: 26,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppTheme.fillOf(isDark).withValues(alpha: 0.82),
+                    borderRadius: BorderRadius.circular(28),
+                    border: AppTheme.hairline(isDark),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+                    child: Stack(
+                      children: [
+                        // Nền của tab đang mở trượt sang tab vừa bấm.
+                        Positioned.fill(
+                          child: AnimatedAlign(
+                            duration: Motion.of(context, Motion.quick),
+                            curve: Motion.curve,
+                            alignment: Alignment(
+                              selectedIndex / (_items.length - 1) * 2 - 1,
+                              -1,
+                            ),
+                            child: FractionallySizedBox(
+                              widthFactor: 1 / _items.length,
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                child: AnimatedContainer(
+                                  duration: Motion.of(context, Motion.quick),
+                                  width: 46,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    gradient: active.gradient,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Row(children: List.generate(_items.length, item)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

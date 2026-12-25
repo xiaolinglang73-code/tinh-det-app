@@ -10,6 +10,7 @@ import '../widgets/modern_controls.dart';
 import '../widgets/zoomable_photo_gallery.dart';
 import 'ai_chat_screen.dart';
 import 'technology_form_screen.dart';
+import '../widgets/vivid.dart';
 
 class TechnologyDetailScreen extends StatefulWidget {
   final TechnologyItem item;
@@ -70,7 +71,10 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
   Future<void> _editItem() async {
     final updated = await Navigator.of(context).push<TechnologyItem>(
       MaterialPageRoute(
-        builder: (_) => TechnologyFormScreen(existingItem: _item),
+        builder: (_) => SectionScope(
+          section: AppSection.notebook,
+          child: TechnologyFormScreen(existingItem: _item),
+        ),
       ),
     );
 
@@ -190,10 +194,13 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
       child: AmbientBackdrop(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
+          appBar: vividAppBar(
+            context,
+            automaticallyImplyLeading: true,
+            titleSpacing: 0,
             title: Text(
               _item.name,
+              style: const TextStyle(fontSize: 21),
               overflow: TextOverflow.ellipsis,
             ),
             actions: [
@@ -202,11 +209,15 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
                   _item.isPinned
                       ? Icons.star_rounded
                       : Icons.star_border_rounded,
-                  color: _item.isPinned ? Theme.of(context).colorScheme.primary : null,
+                  color: _item.isPinned ? AppTheme.thread : null,
                 ),
                 tooltip: _item.isPinned ? 'Bỏ ghim' : 'Ghim',
                 onPressed: () async {
-                  await TechnologyStorage.instance.togglePin(_item);
+                  try {
+                    await TechnologyStorage.instance.togglePin(_item);
+                  } catch (_) {
+                    return; // Chưa lưu được thì giữ nguyên dấu ghim.
+                  }
                   if (!mounted) return;
                   setState(() {
                     _item = _item.copyWith(isPinned: !_item.isPinned);
@@ -229,7 +240,7 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
             physics: _lockPreviewScroll
                 ? const NeverScrollableScrollPhysics()
                 : null,
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               // Khung ảnh bo góc gọn sang trọng: hỗ trợ chụm phóng to mọi góc tại chỗ
               // hoặc chạm 1 lần để mở trình xem toàn màn hình.
@@ -325,7 +336,8 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
                           child: FilledButton.tonalIcon(
                             onPressed: () =>
                                 _activePreviewZoomController?.reset(),
-                            icon: const Icon(Icons.fit_screen_rounded, size: 17),
+                            icon:
+                                const Icon(Icons.fit_screen_rounded, size: 17),
                             label: const Text('Thu về 1×'),
                             style: FilledButton.styleFrom(
                               backgroundColor:
@@ -363,79 +375,79 @@ class _TechnologyDetailScreenState extends State<TechnologyDetailScreen> {
                   borderRadius: 22,
                   padding: const EdgeInsets.all(16),
                   child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _item.name,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (_item.tag.isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: AppTheme.techGradient,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
                             child: Text(
-                              _item.tag,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
+                              _item.name,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.schedule_rounded,
-                          size: 14,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(
-                            'Cập nhật: ${_formatDate(_item.updatedAt)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                          if (_item.tag.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: SectionStyle.of(context).gradient,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                _item.tag,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.schedule_rounded,
+                            size: 14,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              'Cập nhật: ${_formatDate(_item.updatedAt)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_item.note.isNotEmpty) ...[
+                        const Divider(height: 22),
+                        Text(
+                          _item.note,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            height: 1.48,
                           ),
                         ),
                       ],
-                    ),
-                    if (_item.note.isNotEmpty) ...[
-                      const Divider(height: 22),
-                      Text(
-                        _item.note,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          height: 1.48,
-                        ),
-                      ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
               ),
 
               const SizedBox(height: 14),
               GradientPillButton(
                 label: 'Đối chiếu ảnh máy bằng AI',
                 icon: Icons.auto_awesome_rounded,
-                gradient: AppTheme.aiGradient,
+                gradient: SectionStyle.of(context).gradient,
                 onPressed: _openAiCompare,
               ),
             ],

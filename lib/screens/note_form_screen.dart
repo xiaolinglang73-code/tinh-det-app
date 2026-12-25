@@ -29,7 +29,7 @@ class NotePalette {
   static const List<NotePalette> options = [
     NotePalette(
       lightBg: Color(0xFFFDF8EE),
-      darkBg: Color(0xFF25263A),
+      darkBg: Color(0xFF24221C),
       accent: Color(0xFFC49250),
       label: 'Vàng dịu',
     ),

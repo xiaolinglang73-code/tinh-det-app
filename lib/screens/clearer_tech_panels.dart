@@ -89,14 +89,18 @@ class _MachinePanelCard extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
+        color: AppTheme.fillOf(isDark),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         border: Border.all(color: line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: AppTheme.fillOf(isDark),
+            decoration: BoxDecoration(
+              color: AppTheme.bandOf(isDark),
+              border: Border(bottom: BorderSide(color: line)),
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
             child: Text(
               panel.title,
@@ -121,9 +125,8 @@ class _MachinePanelCard extends StatelessWidget {
             _MachineRowTile(
               row: row,
               mark: marks[(panel.title, row.label)],
-              onTap: row.isInfo
-                  ? null
-                  : () => onTapRow((panel.title, row.label)),
+              onTap:
+                  row.isInfo ? null : () => onTapRow((panel.title, row.label)),
             ),
         ],
       ),
@@ -181,9 +184,10 @@ class _MachineRowTile extends StatelessWidget {
       },
       child: InkWell(
         onTap: onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: Motion.of(context, Motion.quick),
           constraints: const BoxConstraints(minHeight: 32),
-          color: tone?.bg,
+          color: tone?.bg ?? AppTheme.fillOf(isDark),
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -200,17 +204,19 @@ class _MachineRowTile extends StatelessWidget {
                             row.label,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: tone?.fg ??
-                                  (isQuiet
-                                      ? muted
-                                      : AppTheme.inkOf(isDark)),
+                                  (isQuiet ? muted : AppTheme.inkOf(isDark)),
                             ),
                           ),
                         ),
                         if (mark != null)
-                          Icon(
-                            mark! ? Icons.check_rounded : Icons.close_rounded,
-                            size: 15,
-                            color: tone!.fg,
+                          PopOnChange(
+                            trigger: mark,
+                            from: 0.2,
+                            child: Icon(
+                              mark! ? Icons.check_rounded : Icons.close_rounded,
+                              size: 15,
+                              color: tone!.fg,
+                            ),
                           ),
                       ],
                     ),
@@ -293,11 +299,16 @@ class _CompareBar extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LinearProgressIndicator(
-              value: total == 0 ? 0 : done / total,
-              minHeight: 4,
-              color: fg,
-              backgroundColor: AppTheme.fillOf(isDark),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: total == 0 ? 0 : done / total),
+              duration: Motion.of(context, Motion.enter),
+              curve: Motion.curve,
+              builder: (_, v, __) => LinearProgressIndicator(
+                value: v,
+                minHeight: 4,
+                color: fg,
+                backgroundColor: AppTheme.fillOf(isDark),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 9, 10, 9),
@@ -307,11 +318,16 @@ class _CompareBar extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          title,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: fg,
-                            fontWeight: FontWeight.w700,
+                        PopOnChange(
+                          // Chỉ bật khi đổi trạng thái, không phải mỗi dòng.
+                          trigger: (done == total, wrong.length),
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: fg,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         Text(

@@ -28,6 +28,9 @@ enum AppColorPalette {
 /// trên nền tối, [accent] đọc được trên cả nền sáng lẫn nền tối.
 class AppPaletteSpec {
   final Color primary;
+
+  /// Màu cuối của dải chuyển sắc đi từ [primary].
+  final Color primaryEnd;
   final Color primaryDark;
   final Color accent;
   final Color lightSelected;
@@ -35,6 +38,7 @@ class AppPaletteSpec {
 
   const AppPaletteSpec({
     required this.primary,
+    required this.primaryEnd,
     required this.primaryDark,
     required this.accent,
     required this.lightSelected,
@@ -46,8 +50,11 @@ class AppPaletteSpec {
   Color get lightTintSurface => AppTheme.fillLight;
   Color get darkTintSurface => AppTheme.fillDark;
 
-  /// Các widget chung nhận `LinearGradient`; giao diện hiện dùng màu phẳng.
-  LinearGradient get fill => LinearGradient(colors: [primary, primary]);
+  LinearGradient get fill => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [primary, primaryEnd],
+      );
 }
 
 /// Màu báo kết quả: khớp / lệch / chưa rõ, kèm nền nhạt đi cùng.
@@ -71,27 +78,46 @@ class AppTone {
 class AppTheme {
   static AppColorPalette currentPalette = AppColorPalette.arcticMint;
 
-  static const Color paper = Color(0xFFFFFFFF);
-  static const Color night = Color(0xFF0B0D1A);
-  static const Color fillLight = Color(0xFFF2F2F5);
-  static const Color fillDark = Color(0xFF1C2138);
-  static const Color sheetDark = Color(0xFF111425);
-  static const Color lineLight = Color(0xFFDFE0E8);
-  static const Color lineDark = Color(0xFF363D5C);
+  /// Bo góc dùng chung: nút chọn nhỏ, ô nhập và nút bấm, thẻ.
+  static const double radiusChip = 14;
+  static const double radiusControl = 16;
+  static const double radiusCard = 22;
+
+  static const Color paper = Color(0xFFF3F5FC);
+  static const Color night = Color(0xFF0B0D18);
+  static const Color fillLight = Color(0xFFFFFFFF);
+  static const Color fillDark = Color(0xFF171A2A);
+  static const Color sheetDark = Color(0xFF10121F);
+  static const Color lineLight = Color(0xFFE0E4F0);
+  static const Color lineDark = Color(0xFF292E45);
 
   /// Vàng chỉ sợi: luôn đi với chữ/icon màu [ink].
   static const Color thread = Color(0xFFFFD60A);
   static const Color ink = Color(0xFF0E1230);
 
   static const Color iosLabelLight = ink;
-  static const Color iosSecondaryLabelLight = Color(0xFF565B74);
-  static const Color iosLabelDark = Color(0xFFF3F4FB);
-  static const Color iosSecondaryLabelDark = Color(0xFFA9AEC8);
+  static const Color iosSecondaryLabelLight = Color(0xFF5A6072);
+  static const Color iosLabelDark = Color(0xFFF2F3F7);
+  static const Color iosSecondaryLabelDark = Color(0xFF9EA3B2);
 
   static Color fillOf(bool isDark) => isDark ? fillDark : fillLight;
   /// Nền bảng trượt từ dưới lên; ô bên trong dùng [fillOf].
   static Color sheetOf(bool isDark) => isDark ? sheetDark : paper;
   static Color lineOf(bool isDark) => isDark ? lineDark : lineLight;
+  /// Dải tiêu đề nhóm trong bảng.
+  static Color bandOf(bool isDark) =>
+      isDark ? const Color(0xFF1F2338) : const Color(0xFFE9ECF7);
+
+  /// Viền mảnh của thẻ và nút trên nền trang.
+  static Border hairline(bool isDark) => Border.all(color: lineOf(isDark));
+  /// Bóng mềm nâng thẻ khỏi nền trang.
+  static List<BoxShadow> softShadow(bool isDark) => [
+        BoxShadow(
+          color: isDark ? const Color(0x55000000) : const Color(0x142A3A8C),
+          blurRadius: 22,
+          offset: const Offset(0, 8),
+        ),
+      ];
   static Color inkOf(bool isDark) => isDark ? iosLabelDark : iosLabelLight;
   static Color mutedOf(bool isDark) =>
       isDark ? iosSecondaryLabelDark : iosSecondaryLabelLight;
@@ -99,7 +125,8 @@ class AppTheme {
       isDark ? spec.primaryDark : spec.primary;
 
   static const AppPaletteSpec _cobalt = AppPaletteSpec(
-    primary: Color(0xFF1F3FE0),
+    primary: Color(0xFF2B4BF2),
+    primaryEnd: Color(0xFF7A3DF5),
     primaryDark: Color(0xFF9DAEFF),
     accent: Color(0xFF4C67F5),
     lightSelected: Color(0xFFE6EAFF),
@@ -107,6 +134,7 @@ class AppTheme {
   );
   static const AppPaletteSpec _sky = AppPaletteSpec(
     primary: Color(0xFF0A6296),
+    primaryEnd: Color(0xFF0A78A8),
     primaryDark: Color(0xFF86CDF7),
     accent: Color(0xFF1C80BC),
     lightSelected: Color(0xFFDFF0FB),
@@ -114,6 +142,7 @@ class AppTheme {
   );
   static const AppPaletteSpec _violet = AppPaletteSpec(
     primary: Color(0xFF5B3FD0),
+    primaryEnd: Color(0xFF9A3FE0),
     primaryDark: Color(0xFFBBA9FF),
     accent: Color(0xFF7C63E6),
     lightSelected: Color(0xFFECE7FF),
@@ -121,6 +150,7 @@ class AppTheme {
   );
   static const AppPaletteSpec _steel = AppPaletteSpec(
     primary: Color(0xFF4A5578),
+    primaryEnd: Color(0xFF66739B),
     primaryDark: Color(0xFFC0C9E6),
     accent: Color(0xFF6B78A0),
     lightSelected: Color(0xFFE6E9F2),
@@ -276,7 +306,7 @@ class AppTheme {
   static InputDecorationTheme _inputTheme(bool isDark, AppPaletteSpec p) {
     OutlineInputBorder border([BorderSide side = BorderSide.none]) =>
         FilledFieldBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(radiusControl),
           borderSide: side,
         );
     final error = AppTone.bad(isDark).fg;
@@ -290,7 +320,7 @@ class AppTheme {
       prefixIconColor: mutedOf(isDark),
       suffixIconColor: mutedOf(isDark),
       border: border(),
-      enabledBorder: border(),
+      enabledBorder: border(BorderSide(color: lineOf(isDark))),
       focusedBorder: border(
         BorderSide(color: isDark ? p.primaryDark : p.primary, width: 2),
       ),
@@ -331,9 +361,9 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: iosLabelLight,
-          fontSize: 27,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.6,
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.8,
           fontFamilyFallback: _iosFontFallbacks,
         ),
       ),
@@ -341,7 +371,7 @@ class AppTheme {
         color: fillLight,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(radiusCard),
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
@@ -353,7 +383,7 @@ class AppTheme {
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(radiusControl),
           ),
           textStyle: const TextStyle(
             fontSize: 14,
@@ -367,7 +397,7 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(radiusControl),
           ),
           textStyle: const TextStyle(
             fontSize: 14,
@@ -412,9 +442,9 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: iosLabelDark,
-          fontSize: 27,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.6,
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.8,
           fontFamilyFallback: _iosFontFallbacks,
         ),
       ),
@@ -422,7 +452,7 @@ class AppTheme {
         color: fillDark,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(radiusCard),
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
@@ -434,7 +464,7 @@ class AppTheme {
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(radiusControl),
           ),
           textStyle: const TextStyle(
             fontSize: 14,
@@ -448,7 +478,7 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(radiusControl),
           ),
           textStyle: const TextStyle(
             fontSize: 14,

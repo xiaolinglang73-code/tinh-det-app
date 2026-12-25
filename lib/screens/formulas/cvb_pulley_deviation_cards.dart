@@ -2,7 +2,7 @@ part of '../formula_screen.dart';
 
 extension _FormulaMechanicalCardBuilders on FormulaScreenState {
   Widget _buildCvbCard(ThemeData theme, ColorScheme colorScheme) {
-    final cvbGradient = AppTheme.cvbGradient;
+    final cvbGradient = SectionStyle.of(context).gradient;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,7 +152,7 @@ extension _FormulaMechanicalCardBuilders on FormulaScreenState {
   }
 
   Widget _buildFlatPulleyCard(ThemeData theme, ColorScheme colorScheme) {
-    final pulleyGradient = AppTheme.pulleyGradient;
+    final pulleyGradient = SectionStyle.of(context).gradient;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -380,7 +380,7 @@ extension _FormulaMechanicalCardBuilders on FormulaScreenState {
   }
 
   Widget _buildWeightDeviationCard(ThemeData theme, ColorScheme colorScheme) {
-    final devGradient = AppTheme.deviationGradient;
+    final devGradient = SectionStyle.of(context).gradient;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/formula_calculator.dart';
 import '../theme/app_theme.dart';
 import 'app_surface.dart';
+import 'vivid.dart';
 
 class StandardYarnRowData {
   final String countLabel;
@@ -134,7 +135,7 @@ class _StandardYarnTableCardState extends State<StandardYarnTableCard> {
     final evenRowBg = isDark
         ? AppTheme.spec.darkTintSurface.withValues(alpha: 0.56)
         : AppTheme.spec.lightTintSurface.withValues(alpha: 0.42);
-    final tableGrad = AppTheme.speedGradient;
+    final tableGrad = SectionStyle.of(context).gradient;
 
     return AppSurface(
       borderRadius: 24,

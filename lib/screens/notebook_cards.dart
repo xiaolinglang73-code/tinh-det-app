@@ -81,7 +81,7 @@ class _EmptyMessage extends StatelessWidget {
               GradientPillButton(
                 label: actionLabel!,
                 icon: Icons.add_rounded,
-                gradient: AppTheme.brandGradient,
+                gradient: SectionStyle.of(context).gradient,
                 onPressed: onAction,
               ),
             ],
@@ -105,12 +105,13 @@ class _TechnologyCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tint = SectionStyle.of(context).tint;
     final placeholder = ColoredBox(
-      color: AppTheme.fillOf(isDark),
+      color: tint.withAlpha(isDark ? 40 : 26),
       child: Center(
         child: Icon(
           Icons.image_outlined,
-          color: AppTheme.mutedOf(isDark),
+          color: tint,
           size: 26,
         ),
       ),
@@ -222,18 +223,22 @@ class _TechnologyRow extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     return AppPressable(
       onTap: onTap,
-      child: DecoratedBox(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppTheme.lineOf(isDark))),
+          color: AppTheme.fillOf(isDark),
+          borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+          border: AppTheme.hairline(isDark),
+          boxShadow: AppTheme.softShadow(isDark),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(15),
                 child: SizedBox.square(
-                  dimension: 56,
+                  dimension: 60,
                   child: _TechnologyCover(file: cover),
                 ),
               ),
@@ -286,7 +291,7 @@ class _PinButton extends StatelessWidget {
         isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
         size: 20,
         color:
-            isPinned ? AppTheme.primaryOf(isDark) : AppTheme.mutedOf(isDark),
+            isPinned ? SectionStyle.of(context).tint : AppTheme.mutedOf(isDark),
       ),
     );
   }

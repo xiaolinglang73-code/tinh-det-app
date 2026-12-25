@@ -37,132 +37,157 @@ class _FormulaHero extends StatelessWidget {
     required this.onChangeFormula,
   });
 
-  static const _small = TextStyle(
-    color: Colors.white,
-    fontSize: 13.5,
-    height: 1.35,
-    fontFeatures: [FontFeature.tabularFigures()],
-  );
+  static TextStyle _small(Color color) => TextStyle(
+        color: color,
+        fontSize: 13.5,
+        height: 1.35,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 
   @override
   Widget build(BuildContext context) {
     final data = this.data;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: ColoredBox(
-        color: AppTheme.spec.primary,
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+      child: OnVivid(
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: ClipRRect(
+                borderRadius: kVividHeaderRadius,
+                child: WeaveBackdrop(),
+              ),
+            ),
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Text(
-                        formula.shortTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    TextButton(
-                      key: const ValueKey('change_formula_button'),
-                      onPressed: onChangeFormula,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        backgroundColor: AppTheme.ink.withValues(alpha: 0.38),
-                        foregroundColor: Colors.white,
-                        shape: const StadiumBorder(),
-                      ),
-                      child: const Text(
-                        'Đổi công thức',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-                if (data != null) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
+                    Row(
+                      children: [
+                        Expanded(
                           child: Text(
-                            data.value ?? '--',
-                            key: const ValueKey('formula_result'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 58,
-                              height: 1.1,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -2,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                            formula.shortTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineSmall
+                                ?.copyWith(color: Colors.white),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 170),
+                          child: FilledButton(
+                            key: const ValueKey('change_formula_button'),
+                            onPressed: onChangeFormula,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                              backgroundColor:
+                                  Colors.white.withValues(alpha: 0.2),
+                              foregroundColor: Colors.white,
+                            ),
+                            child: const Text(
+                              'Đổi công thức',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
-                      ),
-                      if (data.second case (final label, final value)?)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 12, bottom: 7),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(label, style: _small),
-                              Text(
-                                value,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 27,
-                                  height: 1.15,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.8,
-                                  fontFeatures: [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      ],
+                    ),
+                    if (data != null) ...[
+                      const SizedBox(height: 10),
+                      _buildResult(data),
                     ],
-                  ),
-                  if (data.showGauge) _DeviationGauge(data.gaugePercent),
-                  if (data.note.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(data.note, style: _small),
                   ],
-                ],
-              ],
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
+
+  Widget _buildResult(_FormulaHeroData data) {
+    const white = Colors.white;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: PopOnChange(
+                  trigger: data.value,
+                  from: 0.9,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    data.value ?? '--',
+                    key: const ValueKey('formula_result'),
+                    style: const TextStyle(
+                      color: white,
+                      fontSize: 64,
+                      height: 1.1,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -2.6,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (data.second case (final label, final value)?)
+              Padding(
+                padding: const EdgeInsets.only(left: 12, bottom: 9),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(label, style: _small(white)),
+                    Text(
+                      value,
+                      style: const TextStyle(
+                        color: white,
+                        fontSize: 27,
+                        height: 1.15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.8,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        if (data.showGauge) _DeviationGauge(data.gaugePercent, white),
+        if (data.note.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(data.note, style: _small(white)),
+        ],
+      ],
+    );
+  }
 }
 
-/// Thang -5% .. +5%: vạch trắng là chuẩn, chấm vàng là mẫu đang tính.
+/// Thang -5% .. +5%: vạch giữa là chuẩn, chấm vàng là mẫu đang tính.
 class _DeviationGauge extends StatelessWidget {
   final double? percent;
+  final Color color;
 
-  const _DeviationGauge(this.percent);
+  const _DeviationGauge(this.percent, this.color);
 
   @override
   Widget build(BuildContext context) {
     final position = ((percent ?? 0) / 5).clamp(-1.0, 1.0);
+    final label = _FormulaHero._small(color);
     return Column(
       children: [
         SizedBox(
@@ -173,15 +198,16 @@ class _DeviationGauge extends StatelessWidget {
               Container(
                 height: 6,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.3),
+                  color: color.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
-              Container(width: 2, height: 20, color: Colors.white),
+              Container(width: 2, height: 20, color: color),
               if (percent != null)
                 AnimatedAlign(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
+                  duration:
+                      Motion.of(context, const Duration(milliseconds: 420)),
+                  curve: Curves.easeOutBack,
                   alignment: Alignment(position, 0),
                   child: Container(
                     width: 20,
@@ -195,16 +221,13 @@ class _DeviationGauge extends StatelessWidget {
             ],
           ),
         ),
-        const Row(
+        Row(
           children: [
-            Expanded(child: Text('Nhẹ hơn 5%', style: _FormulaHero._small)),
-            Text('Chuẩn', style: _FormulaHero._small),
+            Expanded(child: Text('Nhẹ hơn 5%', style: label)),
+            Text('Chuẩn', style: label),
             Expanded(
-              child: Text(
-                'Nặng hơn 5%',
-                textAlign: TextAlign.end,
-                style: _FormulaHero._small,
-              ),
+              child:
+                  Text('Nặng hơn 5%', textAlign: TextAlign.end, style: label),
             ),
           ],
         ),
@@ -243,7 +266,6 @@ class _FormulaDetails extends StatelessWidget {
                   minimumSize: const Size(0, 52),
                   backgroundColor: AppTheme.inkOf(isDark),
                   foregroundColor: isDark ? AppTheme.night : AppTheme.paper,
-                  shape: const StadiumBorder(),
                   textStyle: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -260,6 +282,10 @@ class _FormulaDetails extends StatelessWidget {
                 fixedSize: const Size.square(52),
                 backgroundColor: AppTheme.fillOf(isDark),
                 foregroundColor: AppTheme.inkOf(isDark),
+                side: BorderSide(color: AppTheme.lineOf(isDark)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                ),
               ),
               icon: const Icon(Icons.copy_rounded, size: 21),
             ),
@@ -305,7 +331,6 @@ class _FormulaPickerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.88,
@@ -319,7 +344,7 @@ class _FormulaPickerSheet extends StatelessWidget {
               ListTile(
                 key: ValueKey('formula_option_${f.id}'),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                leading: Icon(f.icon, color: AppTheme.primaryOf(isDark)),
+                leading: Icon(f.icon, color: SectionStyle.of(context).tint),
                 title: Text(f.name, style: theme.textTheme.titleSmall),
                 subtitle: Text(
                   f.shortFormula,
@@ -330,7 +355,7 @@ class _FormulaPickerSheet extends StatelessWidget {
                 trailing: f.id == selectedId
                     ? Icon(
                         Icons.check_rounded,
-                        color: AppTheme.primaryOf(isDark),
+                        color: SectionStyle.of(context).tint,
                       )
                     : null,
                 onTap: () => Navigator.pop(context, f.id),

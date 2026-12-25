@@ -9,16 +9,11 @@ class _SpeedTableHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final style = theme.textTheme.bodySmall?.copyWith(
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
       fontWeight: FontWeight.w600,
     );
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppTheme.lineOf(isDark))),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
       child: Row(
         children: [
           SizedBox(width: machineWidth, child: Text('Máy', style: style)),
@@ -51,9 +46,8 @@ class _SpeedTableRow extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     const tabular = [FontFeature.tabularFigures()];
-    final fiber = [entry.fiberType, entry.yarnCount]
-        .where((e) => e.isNotEmpty)
-        .join(' ');
+    final fiber =
+        [entry.fiberType, entry.yarnCount].where((e) => e.isNotEmpty).join(' ');
     final meta = [
       if (entry.dateLabel.isNotEmpty) entry.dateLabel,
       if (fiber.isNotEmpty) fiber,
@@ -69,26 +63,35 @@ class _SpeedTableRow extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppTheme.lineOf(isDark))),
+          color: AppTheme.fillOf(isDark),
+          borderRadius: BorderRadius.circular(18),
+          border: AppTheme.hairline(isDark),
         ),
         child: Row(
           children: [
             SizedBox(
               width: _SpeedTableHeader.machineWidth,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 6),
+              child: Container(
+                height: 42,
+                margin: const EdgeInsets.only(right: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: SectionStyle.of(context).gradient,
+                  borderRadius: BorderRadius.circular(13),
+                ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
                   child: Text(
                     entry.machine.isEmpty ? '—' : entry.machine.trim(),
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
                       fontFeatures: tabular,
-                      color: AppTheme.primaryOf(isDark),
+                      color: Colors.white,
                     ),
                   ),
                 ),
@@ -133,7 +136,7 @@ class _SpeedTableRow extends StatelessWidget {
                         height: 1.2,
                         fontWeight: FontWeight.w800,
                         fontFeatures: tabular,
-                        color: AppTheme.inkOf(isDark),
+                        color: SectionStyle.of(context).tint,
                       ),
                     ),
                   ),
@@ -184,8 +187,15 @@ class _FilterDropdownPill extends StatelessWidget {
           duration: const Duration(milliseconds: 140),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
-            color: active ? AppTheme.spec.primary : AppTheme.fillOf(isDark),
-            borderRadius: BorderRadius.circular(20),
+            color: active
+                ? SectionStyle.of(context).fill
+                : AppTheme.fillOf(isDark),
+            borderRadius: BorderRadius.circular(AppTheme.radiusChip),
+            border: Border.all(
+              color: active
+                  ? SectionStyle.of(context).fill
+                  : AppTheme.lineOf(isDark),
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -229,10 +239,8 @@ class _PickerPillButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
-          gradient: selected ? AppTheme.speedGradient : null,
-          color: selected
-              ? null
-              : AppTheme.fillOf(isDark),
+          gradient: selected ? SectionStyle.of(context).gradient : null,
+          color: selected ? null : AppTheme.fillOf(isDark),
           borderRadius: BorderRadius.circular(14),
           border: selected
               ? null
@@ -245,9 +253,7 @@ class _PickerPillButton extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected
-                ? Colors.white
-                : AppTheme.inkOf(isDark),
+            color: selected ? Colors.white : AppTheme.inkOf(isDark),
           ),
         ),
       ),
@@ -273,7 +279,7 @@ class _SpeedEntryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final accent = AppTheme.primaryOf(isDark);
+    final accent = SectionStyle.of(context).tint;
 
     final machineDisplay = [
       if (entry.formattedMachine.isNotEmpty) entry.formattedMachine,

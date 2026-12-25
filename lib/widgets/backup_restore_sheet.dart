@@ -6,6 +6,7 @@ import '../services/app_backup_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_surface.dart';
 import '../widgets/modern_controls.dart';
+import 'vivid.dart';
 
 /// Mở hộp thoại Sao lưu & Khôi phục dữ liệu toàn bộ ứng dụng (.zip).
 Future<void> showBackupRestoreModal(
@@ -217,7 +218,7 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      gradient: AppTheme.brandGradient,
+                      gradient: SectionStyle.of(context).gradient,
                       borderRadius: BorderRadius.circular(13),
                       border: Border.all(
                         color: const Color.fromRGBO(255, 255, 255, 0.34),
@@ -294,7 +295,7 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
                 GradientPillButton(
                   label: _busy ? 'Đang xử lý...' : 'Xuất bản sao lưu (.zip)',
                   icon: Icons.download_rounded,
-                  gradient: AppTheme.brandGradient,
+                  gradient: SectionStyle.of(context).gradient,
                   onPressed: _busy ? null : _exportBackup,
                 ),
                 const SizedBox(height: 10),
@@ -310,7 +311,7 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
                     color: AppTheme.fillOf(isDark),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: AppTheme.primaryOf(isDark).withAlpha(80),
+                      color: SectionStyle.of(context).tint.withAlpha(80),
                     ),
                   ),
                   child: Column(
@@ -338,7 +339,7 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
                 const SizedBox(height: 12),
                 IosSegmentedSwitch<bool>(
                   selectedValue: _replaceExisting,
-                  activeGradient: AppTheme.speedGradient,
+                  activeGradient: SectionStyle.of(context).gradient,
                   onChanged: (val) => setState(() => _replaceExisting = val),
                   options: const [
                     IosSegmentOption(value: false, label: 'Gộp thêm vào máy'),
@@ -362,7 +363,7 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
                       child: GradientPillButton(
                         label: _busy ? 'Đang khôi phục...' : 'Xác nhận khôi phục',
                         icon: Icons.check_circle_outline_rounded,
-                        gradient: AppTheme.speedGradient,
+                        gradient: SectionStyle.of(context).gradient,
                         onPressed: _busy ? null : _confirmRestore,
                       ),
                     ),

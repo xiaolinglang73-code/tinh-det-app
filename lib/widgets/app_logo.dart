@@ -22,6 +22,7 @@ class AppLogo extends StatelessWidget {
         children: [
           Text(
             'YD',
+            textScaler: TextScaler.noScaling,
             style: TextStyle(
               color: AppTheme.spec.primary,
               fontSize: size * 0.4,

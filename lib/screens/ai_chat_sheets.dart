@@ -1,36 +1,26 @@
 part of 'ai_chat_screen.dart';
 
 class _AiTypingBubble extends StatelessWidget {
-  final bool isDark;
-
-  const _AiTypingBubble({required this.isDark});
+  const _AiTypingBubble();
 
   @override
   Widget build(BuildContext context) {
-    return Align(
+    return const Align(
       alignment: Alignment.centerLeft,
       child: AppSurface(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        margin: EdgeInsets.only(bottom: 12),
+        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         borderRadius: 18,
-        child: Row(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppTheme.primaryOf(isDark),
-              ),
+            Text(
+              'AI đang đọc ảnh và so với Đơn...',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
-            const SizedBox(width: 10),
-            const Flexible(
-              child: Text(
-                'AI đang đọc ảnh & đối chiếu thông số...',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-              ),
-            ),
+            SizedBox(height: 10),
+            SizedBox(width: 210, child: ShuttleLoader()),
           ],
         ),
       ),
@@ -261,7 +251,7 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                     padding: const EdgeInsets.only(bottom: 7),
                     child: Material(
                       color: selected
-                          ? AppTheme.primaryOf(isDark).withAlpha(
+                          ? SectionStyle.of(context).tint.withAlpha(
                               isDark ? 38 : 20,
                             )
                           : AppTheme.fillOf(isDark),
@@ -269,7 +259,7 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                         borderRadius: BorderRadius.circular(13),
                         side: BorderSide(
                           color: selected
-                              ? AppTheme.primaryOf(isDark)
+                              ? SectionStyle.of(context).tint
                               : AppTheme.lineOf(isDark),
                         ),
                       ),
@@ -289,7 +279,7 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                                     : Icons.radio_button_off_rounded,
                                 size: 19,
                                 color: selected
-                                    ? AppTheme.primaryOf(isDark)
+                                    ? SectionStyle.of(context).tint
                                     : Colors.grey,
                               ),
                               const SizedBox(width: 10),
@@ -356,7 +346,7 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
                     child: GradientPillButton(
                       label: _testing ? 'Đang kiểm tra...' : 'Kiểm tra & Lưu',
                       icon: Icons.check_circle_outline_rounded,
-                      gradient: AppTheme.aiGradient,
+                      gradient: SectionStyle.of(context).gradient,
                       onPressed: _testing ? null : _verifyAndSave,
                     ),
                   ),
@@ -478,7 +468,7 @@ class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
                   }
                   return Material(
                     color: selected
-                        ? AppTheme.primaryOf(isDark).withAlpha(24)
+                        ? SectionStyle.of(context).tint.withAlpha(24)
                         : AppTheme.fillOf(isDark),
                     borderRadius: BorderRadius.circular(14),
                     clipBehavior: Clip.antiAlias,
@@ -500,7 +490,7 @@ class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
                                   ),
                                 )
                               : Container(
-                                  color: AppTheme.primaryOf(isDark)
+                                  color: SectionStyle.of(context).tint
                                       .withAlpha(40),
                                   child: const Icon(Icons.image_outlined),
                                 ),
@@ -521,7 +511,7 @@ class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
                       trailing: selected
                           ? Icon(
                               Icons.check_circle_rounded,
-                              color: AppTheme.primaryOf(isDark),
+                              color: SectionStyle.of(context).tint,
                             )
                           : const Icon(Icons.chevron_right_rounded),
                     ),
@@ -639,7 +629,7 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
       case AiSessionVerdict.unclear:
         return AppTone.warn(isDark).fg;
       case AiSessionVerdict.info:
-        return AppTheme.primaryOf(isDark);
+        return SectionStyle.of(context).tint;
     }
   }
 
@@ -732,7 +722,7 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                     color: AppTheme.fillOf(isDark),
                     borderRadius: BorderRadius.circular(13),
                     border: Border.all(
-                      color: AppTheme.primaryOf(isDark).withAlpha(65),
+                      color: SectionStyle.of(context).tint.withAlpha(65),
                     ),
                   ),
                   child: Column(
@@ -824,11 +814,16 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                         final vColor = _verdictColor(overall, isDark);
                         return Material(
                           color: isCurrent
-                              ? AppTheme.primaryOf(isDark).withAlpha(
+                              ? SectionStyle.of(context).tint.withAlpha(
                                   isDark ? 34 : 20,
                                 )
                               : AppTheme.fillOf(isDark),
-                          borderRadius: BorderRadius.circular(14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusControl,
+                            ),
+                            side: BorderSide(color: AppTheme.lineOf(isDark)),
+                          ),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: () => widget.onSelectSession(session),
@@ -887,7 +882,7 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                                                       vertical: 2,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: AppTheme.primaryOf(isDark)
+                                                  color: SectionStyle.of(context).tint
                                                       .withAlpha(32),
                                                   borderRadius:
                                                       BorderRadius.circular(8),
@@ -897,7 +892,7 @@ class _ChatHistorySheetState extends State<_ChatHistorySheet> {
                                                   style: TextStyle(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w700,
-                                                    color: AppTheme.primaryOf(isDark),
+                                                    color: SectionStyle.of(context).tint,
                                                   ),
                                                 ),
                                               ),

@@ -19,8 +19,10 @@ import '../widgets/ai_response_view.dart';
 import '../widgets/cached_file_thumb.dart';
 import '../widgets/app_surface.dart';
 import '../widgets/modern_controls.dart';
+import '../widgets/motion.dart';
 import '../widgets/zoomable_photo_gallery.dart';
 import 'tech_camera_screen.dart';
+import '../widgets/vivid.dart';
 
 part 'ai_chat_sheets.dart';
 
@@ -645,7 +647,10 @@ class AiChatScreenState extends State<AiChatScreen> {
         _sendingSessionId = null;
         if (showing) _messages.add(result);
       });
-      if (showing) _scrollToBottom();
+      if (showing) {
+        _scrollToBottom();
+        _buzzFor(result);
+      }
     }
     if (result.isError) {
       if (mounted && !showing) {
@@ -665,6 +670,24 @@ class AiChatScreenState extends State<AiChatScreen> {
     );
     if (mounted && !showing) {
       _showSnack('Cuộc kiểm trước đã có kết quả trong lịch sử.');
+    }
+  }
+
+  /// Rung khác nhau để biết kết quả khi chưa kịp nhìn màn hình.
+  void _buzzFor(AiChatMessage reply) {
+    if (reply.isError) {
+      HapticFeedback.vibrate();
+      return;
+    }
+    switch (AiSessionVerdict.fromAiText(reply.text)) {
+      case AiSessionVerdict.matched:
+        HapticFeedback.lightImpact();
+      case AiSessionVerdict.mismatch:
+        HapticFeedback.heavyImpact();
+      case AiSessionVerdict.unclear:
+        HapticFeedback.mediumImpact();
+      case AiSessionVerdict.info:
+        HapticFeedback.selectionClick();
     }
   }
 
@@ -780,7 +803,7 @@ class AiChatScreenState extends State<AiChatScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = AppTheme.fillOf(isDark);
-    final borderColor = cardBg;
+    final borderColor = AppTheme.lineOf(isDark);
 
     return AdaptivePhoneFrame(
       child: AmbientBackdrop(
@@ -788,7 +811,8 @@ class AiChatScreenState extends State<AiChatScreen> {
           onTap: () => FocusScope.of(context).unfocus(),
           child: Scaffold(
             backgroundColor: Colors.transparent,
-            appBar: AppBar(
+            appBar: vividAppBar(
+          context,
               titleSpacing: widget.embedded ? 20 : 0,
               automaticallyImplyLeading: !widget.embedded,
               title: const Text('Kiểm máy'),
@@ -892,8 +916,13 @@ class AiChatScreenState extends State<AiChatScreen> {
                     ...scrollingBars,
                     for (final msg in _messages)
                       Padding(
+                        key: ValueKey(msg.id),
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                        child: _AiMessageBubble(
+                        child: FadeSlideIn(
+                          // Chỉ tin vừa đến mới trượt vào, mở lịch sử thì không.
+                          enabled: DateTime.now().difference(msg.timestamp) <
+                              const Duration(seconds: 2),
+                          child: _AiMessageBubble(
                           message: msg,
                           isDark: isDark,
                           resolveAttachment: _resolveAttachmentFileSync,
@@ -904,11 +933,12 @@ class AiChatScreenState extends State<AiChatScreen> {
                             _showSnack('Đã sao chép phản hồi AI.');
                           },
                         ),
+                        ),
                       ),
                     if (showTyping)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                        child: _AiTypingBubble(isDark: isDark),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+                        child: _AiTypingBubble(),
                       ),
                     if (_canResend)
                       Padding(
@@ -919,7 +949,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                             key: const ValueKey('ai_resend_button'),
                             label: 'Gửi lại',
                             icon: Icons.refresh_rounded,
-                            gradient: AppTheme.aiGradient,
+                            gradient: SectionStyle.of(context).gradient,
                             compact: true,
                             onPressed: _resend,
                           ),
@@ -945,7 +975,7 @@ class AiChatScreenState extends State<AiChatScreen> {
   }) {
     final tech = _selectedTech;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
         decoration: BoxDecoration(
@@ -953,7 +983,7 @@ class AiChatScreenState extends State<AiChatScreen> {
           borderRadius: BorderRadius.circular(15),
           border: Border.all(
             color:
-                tech != null ? AppTheme.primaryOf(isDark).withAlpha(90) : borderColor,
+                tech != null ? SectionStyle.of(context).tint.withAlpha(90) : borderColor,
             width: 0.9,
           ),
         ),
@@ -963,7 +993,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                   Icon(
                     Icons.compare_rounded,
                     size: 18,
-                    color: AppTheme.primaryOf(isDark),
+                    color: SectionStyle.of(context).tint,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -986,7 +1016,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        gradient: AppTheme.aiGradient,
+                        gradient: SectionStyle.of(context).gradient,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Text(
@@ -1009,7 +1039,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                       Icon(
                         Icons.verified_outlined,
                         size: 16,
-                        color: AppTheme.primaryOf(isDark),
+                        color: SectionStyle.of(context).tint,
                       ),
                       const SizedBox(width: 6),
                       Expanded(
@@ -1029,7 +1059,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: AppTheme.primaryOf(isDark),
+                            color: SectionStyle.of(context).tint,
                           ),
                         ),
                       ),
@@ -1070,12 +1100,12 @@ class AiChatScreenState extends State<AiChatScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: selected
-                                  ? AppTheme.primaryOf(isDark).withAlpha(30)
+                                  ? SectionStyle.of(context).tint.withAlpha(30)
                                   : AppTheme.fillOf(isDark),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: selected
-                                    ? AppTheme.primaryOf(isDark)
+                                    ? SectionStyle.of(context).tint
                                     : borderColor,
                                 width: 0.8,
                               ),
@@ -1088,7 +1118,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                                     ? FontWeight.w700
                                     : FontWeight.w500,
                                 color: selected
-                                    ? AppTheme.primaryOf(isDark)
+                                    ? SectionStyle.of(context).tint
                                     : theme.textTheme.bodySmall?.color,
                               ),
                             ),
@@ -1124,7 +1154,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                 color: cardBg,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: AppTheme.primaryOf(isDark).withAlpha(90),
+                  color: SectionStyle.of(context).tint.withAlpha(90),
                 ),
               ),
               child: Column(
@@ -1135,7 +1165,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          gradient: AppTheme.aiGradient,
+                          gradient: SectionStyle.of(context).gradient,
                           borderRadius: BorderRadius.circular(11),
                         ),
                         child: const Icon(
@@ -1165,7 +1195,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                   GradientPillButton(
                     label: 'Nhập Gemini API Key',
                     icon: Icons.vpn_key_rounded,
-                    gradient: AppTheme.aiGradient,
+                    gradient: SectionStyle.of(context).gradient,
                     onPressed: _openApiKeySheet,
                   ),
                 ],
@@ -1184,7 +1214,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
-                    gradient: AppTheme.aiGradient,
+                    gradient: SectionStyle.of(context).gradient,
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: const Icon(
@@ -1222,7 +1252,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                           ? 'Chụp ảnh máy & Đối chiếu'
                           : 'Chụp ảnh máy',
                       icon: Icons.camera_alt_rounded,
-                      gradient: AppTheme.aiGradient,
+                      gradient: SectionStyle.of(context).gradient,
                       compact: true,
                       onPressed: () =>
                           _captureSetupPhoto(autoCompare: tech != null),
@@ -1366,6 +1396,10 @@ class AiChatScreenState extends State<AiChatScreen> {
                       fixedSize: const Size.square(46),
                       backgroundColor: AppTheme.thread,
                       foregroundColor: AppTheme.ink,
+                      shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(AppTheme.radiusControl),
+                      ),
                     ),
                     icon: const Icon(Icons.photo_camera_outlined),
                   ),
@@ -1405,9 +1439,10 @@ class AiChatScreenState extends State<AiChatScreen> {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        gradient: _isSending ? null : AppTheme.aiGradient,
+                        gradient: _isSending ? null : SectionStyle.of(context).gradient,
                         color: _isSending ? Colors.grey.withAlpha(80) : null,
-                        shape: BoxShape.circle,
+                        borderRadius:
+                            BorderRadius.circular(AppTheme.radiusControl),
                       ),
                       child: const Icon(
                         Icons.arrow_upward_rounded,
@@ -1452,7 +1487,7 @@ class _AiMessageBubble extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10, left: 40),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            gradient: AppTheme.aiGradient,
+            gradient: SectionStyle.of(context).gradient,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
@@ -1543,7 +1578,7 @@ class _AiMessageBubble extends StatelessWidget {
               size: 15,
               color: message.isError
                   ? AppTone.bad(isDark).fg
-                  : AppTheme.primaryOf(isDark),
+                  : SectionStyle.of(context).tint,
             ),
             const SizedBox(width: 5),
             Text(
@@ -1553,7 +1588,7 @@ class _AiMessageBubble extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 color: message.isError
                     ? AppTone.bad(isDark).fg
-                    : AppTheme.primaryOf(isDark),
+                    : SectionStyle.of(context).tint,
               ),
             ),
             const Spacer(),
@@ -1570,7 +1605,11 @@ class _AiMessageBubble extends StatelessWidget {
         ),
         if (verdict != null && verdict != AiSessionVerdict.info) ...[
           const SizedBox(height: 10),
-          _VerdictBanner(verdict: verdict),
+          PopOnChange(
+            trigger: message.id,
+            from: 0.94,
+            child: _VerdictBanner(verdict: verdict),
+          ),
         ],
         const SizedBox(height: 8),
         AiResponseView(

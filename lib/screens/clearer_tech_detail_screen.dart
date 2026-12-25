@@ -78,7 +78,6 @@ class _ClearerTechDetailScreenState extends State<_ClearerTechDetailScreen> {
       backgroundColor: Colors.transparent,
       builder: (context) {
         final theme = Theme.of(context);
-        final isDark = theme.brightness == Brightness.dark;
         return ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(context).height * 0.8,
@@ -109,7 +108,7 @@ class _ClearerTechDetailScreenState extends State<_ClearerTechDetailScreen> {
                     trailing: identical(v, _current)
                         ? Icon(
                             Icons.check_rounded,
-                            color: AppTheme.primaryOf(isDark),
+                            color: SectionStyle.of(context).tint,
                           )
                         : null,
                     onTap: () => Navigator.pop(context, (v,)),
@@ -150,12 +149,13 @@ class _ClearerTechDetailScreenState extends State<_ClearerTechDetailScreen> {
       child: AmbientBackdrop(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          appBar: AppBar(
+          appBar: vividAppBar(
+            context,
+            automaticallyImplyLeading: true,
             titleSpacing: 0,
-            scrolledUnderElevation: 0,
             title: Text(
               widget.sheet.shortName,
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.titleLarge?.copyWith(color: Colors.white),
             ),
             actions: [
               IconButton(
@@ -172,7 +172,7 @@ class _ClearerTechDetailScreenState extends State<_ClearerTechDetailScreen> {
             onReset: () => setState(_marks.clear),
           ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
             children: [
               SelectableText(
                 tech.code,
@@ -267,8 +267,9 @@ class _KeyFigures extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.lineOf(isDark)),
+        color: AppTheme.fillOf(isDark),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        border: AppTheme.hairline(isDark),
       ),
       child: IntrinsicHeight(
         child: Row(
@@ -336,12 +337,12 @@ class _VersionLine extends StatelessWidget {
               Text(
                 '$count bản',
                 style: theme.textTheme.titleSmall?.copyWith(
-                  color: AppTheme.primaryOf(isDark),
+                  color: SectionStyle.of(context).tint,
                 ),
               ),
               Icon(
                 Icons.keyboard_arrow_down_rounded,
-                color: AppTheme.primaryOf(isDark),
+                color: SectionStyle.of(context).tint,
               ),
             ],
           ],

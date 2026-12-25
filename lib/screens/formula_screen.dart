@@ -8,8 +8,10 @@ import '../services/formula_calculator.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_surface.dart';
 import '../widgets/modern_controls.dart';
+import '../widgets/motion.dart';
 import '../widgets/rework_cotton_table_card.dart';
 import '../widgets/standard_yarn_table_card.dart';
+import '../widgets/vivid.dart';
 
 part 'formulas/formula_shared_widgets.dart';
 part 'formulas/yarn_and_drying_cards.dart';
@@ -876,7 +878,12 @@ class FormulaScreenState extends State<FormulaScreen> {
                 key: ValueKey('formula_body_$id'),
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  18,
+                  20,
+                  24 + MediaQuery.paddingOf(context).bottom,
+                ),
                 children: [
                   _buildFormulaBody(id, theme, theme.colorScheme),
                   if (_history.isNotEmpty) ..._buildHistory(theme),

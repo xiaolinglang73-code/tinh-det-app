@@ -79,7 +79,7 @@ class _SheetTabsState extends State<_SheetTabs> {
     if (widget.singleRow) {
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
         child: Row(
           children: [
             for (var i = 0; i < total; i++) ...[
@@ -95,7 +95,7 @@ class _SheetTabsState extends State<_SheetTabs> {
       );
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
       child: Column(
         children: [
           for (var start = 0; start < total; start += _columns) ...[
@@ -148,8 +148,16 @@ class _SheetTile extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: selected ? AppTheme.spec.primary : AppTheme.fillOf(isDark),
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        color:
+            selected ? SectionStyle.of(context).fill : AppTheme.fillOf(isDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(
+            color: selected
+                ? SectionStyle.of(context).fill
+                : AppTheme.lineOf(isDark),
+          ),
+        ),
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
@@ -191,8 +199,7 @@ class _SheetTile extends StatelessWidget {
                       '$count',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight:
-                            dimmed ? FontWeight.w400 : FontWeight.w700,
+                        fontWeight: dimmed ? FontWeight.w400 : FontWeight.w700,
                         color: muted,
                       ),
                     ),
@@ -214,7 +221,7 @@ class _TechTableHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+      padding: const EdgeInsets.fromLTRB(34, 8, 34, 0),
       child: Row(
         children: [
           Expanded(child: Text('Mã hàng', style: style)),
@@ -249,13 +256,21 @@ class _MonthHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    return Container(
-      color: AppTheme.fillOf(isDark),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-      child: Text(
-        'Tháng $month',
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w700,
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(2, 10, 0, 9),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: SectionStyle.of(context).tint.withAlpha(isDark ? 40 : 24),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          'Tháng $month',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: SectionStyle.of(context).tint,
+          ),
         ),
       ),
     );
@@ -291,7 +306,13 @@ class _TechRow extends StatelessWidget {
       if (tech.customer.isNotEmpty) tech.customer.replaceAll('\n', ' '),
     ].join(', ');
 
-    Widget number(String text, double width, FontWeight weight) => SizedBox(
+    Widget number(
+      String text,
+      double width,
+      FontWeight weight, [
+      Color? color,
+    ]) =>
+        SizedBox(
           width: width,
           child: Padding(
             padding: const EdgeInsets.only(left: 6),
@@ -302,6 +323,7 @@ class _TechRow extends StatelessWidget {
                 text.isEmpty ? '—' : text.split('\n').first,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: weight,
+                  color: color,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -312,10 +334,12 @@ class _TechRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 20),
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppTheme.lineOf(isDark))),
+          color: AppTheme.fillOf(isDark),
+          borderRadius: BorderRadius.circular(18),
+          border: AppTheme.hairline(isDark),
         ),
         child: Row(
           children: [
@@ -355,7 +379,12 @@ class _TechRow extends StatelessWidget {
               ),
             ),
             number(tech.tension, _tensionWidth, FontWeight.w500),
-            number(tech.speed, _speedWidth, FontWeight.w800),
+            number(
+              tech.speed,
+              _speedWidth,
+              FontWeight.w800,
+              SectionStyle.of(context).tint,
+            ),
           ],
         ),
       ),
@@ -377,13 +406,12 @@ class _OptionSheet<T extends Object> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     Widget tile(String label, T? value, {int? count}) => ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 20),
           title: Text(label, style: theme.textTheme.titleSmall),
           trailing: value == selected
-              ? Icon(Icons.check_rounded, color: AppTheme.primaryOf(isDark))
+              ? Icon(Icons.check_rounded, color: SectionStyle.of(context).tint)
               : (count == null
                   ? null
                   : Text('$count', style: theme.textTheme.bodySmall)),

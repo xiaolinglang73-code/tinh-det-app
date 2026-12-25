@@ -94,7 +94,13 @@ void main() {
     await tester.pumpWidget(const DetApp(showSplash: false));
     await tester.pump(const Duration(milliseconds: 200));
 
-    await tester.tap(find.text('Hiệu số sợi'));
+    await tester.dragUntilVisible(
+      find.text('Hiệu số sợi'),
+      find.byType(ListView).first,
+      const Offset(0, -200),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('Hiệu số sợi').first);
     await tester.pump(const Duration(milliseconds: 200));
     expect(formulaResult(tester), '--');
 
@@ -1915,7 +1921,7 @@ void main() {
     // Đóng bàn phím xong chuyển được sang tab khác
     await tester.tap(dockHome);
     await settle(tester);
-    expect(find.text('Hay dùng').hitTestable(), findsOneWidget);
+    expect(find.text('Đã kiểm hôm nay').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

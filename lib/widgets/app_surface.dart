@@ -15,7 +15,7 @@ class AppSurface extends StatelessWidget {
   const AppSurface({
     super.key,
     required this.child,
-    this.borderRadius = 20,
+    this.borderRadius = AppTheme.radiusCard,
     this.filled = false,
     this.padding,
     this.margin,
@@ -33,7 +33,8 @@ class AppSurface extends StatelessWidget {
             ? AppTheme.fillOf(isDark)
             : (isDark ? AppTheme.night : AppTheme.paper),
         borderRadius: BorderRadius.circular(borderRadius),
-        border: filled ? null : Border.all(color: AppTheme.lineOf(isDark)),
+        border: AppTheme.hairline(isDark),
+        boxShadow: filled ? AppTheme.softShadow(isDark) : null,
       ),
       child: child,
     );

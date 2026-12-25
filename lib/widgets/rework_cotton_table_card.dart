@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import 'app_surface.dart';
+import 'vivid.dart';
 
 class _ReworkRowSpec {
   final String channel;
@@ -89,8 +90,8 @@ class ReworkCottonTableCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final reworkAccent = AppTheme.primaryOf(isDark);
-    final zentAccent = AppTheme.primaryOf(isDark);
+    final reworkAccent = SectionStyle.of(context).tint;
+    final zentAccent = SectionStyle.of(context).tint;
 
     return AppSurface(
       borderRadius: 24,
@@ -104,7 +105,7 @@ class ReworkCottonTableCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    gradient: AppTheme.reworkGradient,
+                    gradient: SectionStyle.of(context).gradient,
                     borderRadius: BorderRadius.circular(13),
                     border: Border.all(
                       color: const Color.fromRGBO(255, 255, 255, 0.34),

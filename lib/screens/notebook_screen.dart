@@ -14,6 +14,7 @@ import '../widgets/modern_controls.dart';
 import 'note_form_screen.dart';
 import 'technology_detail_screen.dart';
 import 'technology_form_screen.dart';
+import '../widgets/vivid.dart';
 
 part 'notebook_cards.dart';
 
@@ -108,7 +109,12 @@ class NotebookScreenState extends State<NotebookScreen> {
 
   Future<void> _push(Widget screen) async {
     await Navigator.of(context).push<Object?>(
-      MaterialPageRoute<Object?>(builder: (_) => screen),
+      MaterialPageRoute<Object?>(
+        builder: (_) => SectionScope(
+          section: AppSection.notebook,
+          child: screen,
+        ),
+      ),
     );
     if (mounted) await reloadData();
   }
@@ -267,8 +273,8 @@ class NotebookScreenState extends State<NotebookScreen> {
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          titleSpacing: 20,
+        appBar: vividAppBar(
+          context,
           title: const Text('Sổ tay'),
           actions: [
             RoundIconButton(
@@ -287,31 +293,28 @@ class NotebookScreenState extends State<NotebookScreen> {
             ),
             const SizedBox(width: 16),
           ],
+          search: TextField(
+            key: const ValueKey('notebook_search_field'),
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Tên ảnh công nghệ hoặc ghi chú',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.clear_rounded),
+                      tooltip: 'Xóa',
+                      onPressed: _searchController.clear,
+                    ),
+            ),
+          ),
         ),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
-              child: TextField(
-                key: const ValueKey('notebook_search_field'),
-                controller: _searchController,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Tên ảnh công nghệ hoặc ghi chú',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          icon: const Icon(Icons.clear_rounded),
-                          tooltip: 'Xóa',
-                          onPressed: _searchController.clear,
-                        ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
               child: Wrap(
                 spacing: 5,
                 runSpacing: 5,
@@ -427,7 +430,9 @@ class NotebookScreenState extends State<NotebookScreen> {
             },
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        SliverToBoxAdapter(
+          child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
+        ),
       ],
     );
   }

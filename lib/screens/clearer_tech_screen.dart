@@ -11,6 +11,8 @@ import '../theme/app_theme.dart';
 import '../utils/vietnamese_search.dart';
 import '../widgets/app_surface.dart';
 import '../widgets/modern_controls.dart';
+import '../widgets/motion.dart';
+import '../widgets/vivid.dart';
 
 part 'clearer_tech_detail_screen.dart';
 part 'clearer_tech_list.dart';
@@ -333,7 +335,10 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
     _searchFocus.unfocus();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => _ClearerTechDetailScreen(sheet: _sheet, initial: tech),
+        builder: (_) => SectionScope(
+          section: AppSection.technology,
+          child: _ClearerTechDetailScreen(sheet: _sheet, initial: tech),
+        ),
       ),
     );
   }
@@ -345,8 +350,8 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          titleSpacing: 20,
+        appBar: vividAppBar(
+          context,
           title: const Text('Công nghệ'),
           actions: [
             RoundIconButton(
@@ -371,18 +376,42 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
             else
               const SizedBox(width: 16),
           ],
+          search: !hasData
+              ? null
+              : TextField(
+                  key: const ValueKey('tech_search_field'),
+                  controller: _searchController,
+                  focusNode: _searchFocus,
+                  textInputAction: TextInputAction.search,
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    hintText: 'Tìm mã hàng',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.clear_rounded),
+                            tooltip: 'Xóa',
+                            onPressed: _searchController.clear,
+                          ),
+                  ),
+                ),
         ),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : !hasData
                 ? _buildEmpty()
                 : LayoutBuilder(
-                    builder: (context, constraints) => _buildSheet(
-                      showFilters:
-                          constraints.maxHeight >= kCompactBodyHeight ||
-                              !_searchFocus.hasFocus,
-                      singleRowTabs: constraints.maxHeight < 560,
-                    ),
+                    builder: (context, constraints) {
+                      // Phần nằm dưới thanh kính không tính là chỗ trống.
+                      final height = constraints.maxHeight -
+                          MediaQuery.paddingOf(context).bottom;
+                      return _buildSheet(
+                        showFilters: height >= kCompactBodyHeight - 60 ||
+                            !_searchFocus.hasFocus,
+                        singleRowTabs: height < 500,
+                      );
+                    },
                   ),
       ),
     );
@@ -413,7 +442,7 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
             GradientPillButton(
               label: _isImporting ? 'Đang đọc...' : 'Chọn file Excel (.xlsx)',
               icon: Icons.upload_file_rounded,
-              gradient: AppTheme.brandGradient,
+              gradient: SectionStyle.of(context).gradient,
               onPressed: _isImporting ? null : _import,
             ),
           ],
@@ -429,28 +458,6 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
     final isSearching = _query.trim().isNotEmpty;
     return Column(
       children: [
-        Padding(
-          key: const ValueKey('tech_search_bar'),
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
-          child: TextField(
-            key: const ValueKey('tech_search_field'),
-            controller: _searchController,
-            focusNode: _searchFocus,
-            textInputAction: TextInputAction.search,
-            autocorrect: false,
-            decoration: InputDecoration(
-              hintText: 'Tìm mã hàng',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _query.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.clear_rounded),
-                      tooltip: 'Xóa',
-                      onPressed: _searchController.clear,
-                    ),
-            ),
-          ),
-        ),
         _SheetTabs(
           names: [for (final s in _library.sheets) s.shortName],
           counts: isSearching
@@ -462,7 +469,12 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
         ),
         if (showFilters) _buildFilters(),
         const _TechTableHeader(),
-        Expanded(child: _visible.isEmpty ? _buildNoMatch() : _buildRows()),
+        Expanded(
+          child: FadeSlideIn(
+            key: ValueKey('tech_content_$_index'),
+            child: _visible.isEmpty ? _buildNoMatch() : _buildRows(),
+          ),
+        ),
       ],
     );
   }
@@ -566,7 +578,12 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
     return Scrollbar(
       child: ListView.builder(
         key: ValueKey('tech_list_${sheet.name}'),
-        padding: const EdgeInsets.only(bottom: 28),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          20 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: _visible.length,
         itemBuilder: (context, i) {
           final tech = _visible[i];
