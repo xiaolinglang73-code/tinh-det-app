@@ -99,9 +99,9 @@ class _TechCameraScreenState extends State<TechCameraScreen>
       if (cameras.isEmpty) {
         setState(() {
           _permissionState = MediaPermissionResult.granted;
-          _noCameraMessage = Platform.isIOS
+          _noCameraMessage = Platform.isIOS || Platform.isAndroid
               ? 'Không tìm thấy camera khả dụng trên thiết bị này.'
-              : 'Máy tính hiện chưa gắn Webcam. Khi cài lên iPhone, màn hình này sẽ xin quyền và mở trực tiếp Camera sau để chụp bảng công nghệ.';
+              : 'Máy tính hiện chưa gắn Webcam. Khi cài lên điện thoại, màn hình này sẽ xin quyền và mở trực tiếp Camera sau để chụp bảng công nghệ.';
           _isInitializing = false;
         });
         return;
@@ -230,7 +230,7 @@ class _TechCameraScreenState extends State<TechCameraScreen>
         context,
         title: 'Cần quyền Thư viện ảnh',
         message:
-            'Vui lòng bật quyền Ảnh trong Cài đặt iPhone để chọn ảnh công nghệ.',
+            'Vui lòng bật quyền Ảnh trong Cài đặt điện thoại để chọn ảnh công nghệ.',
       );
       return;
     }
@@ -467,7 +467,7 @@ class _TechCameraScreenState extends State<TechCameraScreen>
               const SizedBox(height: 8),
               Text(
                 isPermanent
-                    ? 'Quyền Camera đang tắt trong Cài đặt iPhone. Hãy bấm nút bên dưới để bật Camera cho ứng dụng YIDOAN.'
+                    ? 'Quyền Camera đang tắt trong Cài đặt điện thoại. Hãy bấm nút bên dưới để bật Camera cho ứng dụng YIDOAN.'
                     : 'Ứng dụng cần quyền Camera để chụp trực tiếp bảng công nghệ dệt lưu vào máy.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(

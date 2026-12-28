@@ -126,7 +126,7 @@ class _TechnologyFormScreenState extends State<TechnologyFormScreen> {
         context,
         title: 'Cần quyền Thư viện ảnh',
         message:
-            'Hãy bật quyền Ảnh trong Cài đặt iPhone để chọn ảnh công nghệ lưu vào máy.',
+            'Hãy bật quyền Ảnh trong Cài đặt điện thoại để chọn ảnh công nghệ lưu vào máy.',
       );
       return;
     }

@@ -100,7 +100,7 @@ class _BackupRestoreSheetState extends State<BackupRestoreSheet> {
         Navigator.pop(context);
         _showToast(
           context,
-          'Đã xuất bản sao lưu ($fileName). Hãy giữ ở Tệp / iCloud Drive để tránh mất khi cài lại app.',
+          'Đã xuất bản sao lưu ($fileName). Hãy giữ thêm một bản ở iCloud Drive, Google Drive hoặc máy tính.',
         );
       }
     } catch (e) {

@@ -157,7 +157,7 @@ class _NoteFormScreenState extends State<NoteFormScreen> {
         context,
         title: 'Cần quyền Thư viện ảnh',
         message:
-            'Hãy bật quyền Ảnh trong Cài đặt iPhone để đính kèm ảnh vào ghi chú.',
+            'Hãy bật quyền Ảnh trong Cài đặt điện thoại để đính kèm ảnh vào ghi chú.',
       );
       return;
     }

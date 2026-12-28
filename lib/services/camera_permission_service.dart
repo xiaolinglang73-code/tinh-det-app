@@ -43,7 +43,8 @@ class CameraPermissionService {
 
   /// Kiểm tra và xin quyền Thư viện ảnh (chấp nhận cả quyền chọn giới hạn ảnh trên iOS 14+).
   static Future<MediaPermissionResult> requestPhotos() async {
-    if (!Platform.isIOS && !Platform.isAndroid) {
+    // Bộ chọn ảnh của Android không cần quyền; xin quyền ở đó sẽ bị từ chối.
+    if (!Platform.isIOS) {
       return MediaPermissionResult.granted;
     }
 

@@ -1937,4 +1937,24 @@ void main() {
       2,
     );
   });
+
+  testWidgets('Nút quay lại của Android về Trang chủ trước khi thoát app',
+      (tester) async {
+    await tester.pumpWidget(const DetApp(showSplash: false));
+    await tester.pump(const Duration(milliseconds: 250));
+    int tab() => tester
+        .widget<IosBottomDock>(find.byType(IosBottomDock))
+        .selectedIndex;
+    await tester.tap(find.byKey(const ValueKey('start_check_button')));
+    await settle(tester);
+    expect(tab(), 2);
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(tab(), 0);
+    expect(
+      tester.widget<PopScope<Object?>>(find.byType(PopScope<Object?>)).canPop,
+      isTrue,
+    );
+  });
 }

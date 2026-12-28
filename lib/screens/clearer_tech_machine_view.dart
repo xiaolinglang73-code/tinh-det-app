@@ -34,19 +34,23 @@ class _MachineViewScreenState extends State<_MachineViewScreen> {
           )
         : padding;
 
-    return Scaffold(
-      backgroundColor: isDark ? AppTheme.night : AppTheme.paper,
-      body: RotatedBox(
-        quarterTurns: isPortrait ? 1 : 0,
-        child: MediaQuery.withNoTextScaling(
-          child: Padding(
-            padding: insets + const EdgeInsets.fromLTRB(10, 6, 10, 6),
-            child: Column(
-              children: [
-                _buildBar(isDark),
-                const SizedBox(height: 6),
-                Expanded(child: SingleChildScrollView(child: _buildPanels())),
-              ],
+    // Trang này không có thanh màu ở trên nên chữ giờ / pin phải theo nền.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: isDark ? AppTheme.night : AppTheme.paper,
+        body: RotatedBox(
+          quarterTurns: isPortrait ? 1 : 0,
+          child: MediaQuery.withNoTextScaling(
+            child: Padding(
+              padding: insets + const EdgeInsets.fromLTRB(10, 6, 10, 6),
+              child: Column(
+                children: [
+                  _buildBar(isDark),
+                  const SizedBox(height: 6),
+                  Expanded(child: SingleChildScrollView(child: _buildPanels())),
+                ],
+              ),
             ),
           ),
         ),

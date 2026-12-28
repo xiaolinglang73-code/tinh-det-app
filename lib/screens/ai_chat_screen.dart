@@ -433,7 +433,7 @@ class AiChatScreenState extends State<AiChatScreen> {
         context,
         title: 'Cần quyền Thư viện ảnh',
         message:
-            'Vui lòng bật quyền Ảnh trong Cài đặt iPhone để chọn ảnh đối chiếu AI.',
+            'Vui lòng bật quyền Ảnh trong Cài đặt điện thoại để chọn ảnh đối chiếu AI.',
       );
       return;
     }

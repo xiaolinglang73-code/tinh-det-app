@@ -208,28 +208,36 @@ class _HomeScreenState extends State<HomeScreen> {
     // Bàn phím mở thì cất thanh dưới, nhường chỗ cho ô nhập.
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
-    return AdaptivePhoneFrame(
-      child: AmbientBackdrop(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: TabSwitchMotion(
-            index: _selectedIndex,
-            child: IndexedStack(
+    // Nút quay lại của Android: đang ở tab khác thì về Trang chủ trước, không
+    // thoát app ngay.
+    return PopScope<Object?>(
+      canPop: _selectedIndex == _homeTab,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _selectTab(_homeTab);
+      },
+      child: AdaptivePhoneFrame(
+        child: AmbientBackdrop(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: TabSwitchMotion(
               index: _selectedIndex,
-              children: [
-                // Tab đang ẩn thì dừng mọi chuyển động.
-                for (final (i, page) in pages.indexed)
-                  TickerMode(enabled: i == _selectedIndex, child: page),
-              ],
+              child: IndexedStack(
+                index: _selectedIndex,
+                children: [
+                  // Tab đang ẩn thì dừng mọi chuyển động.
+                  for (final (i, page) in pages.indexed)
+                    TickerMode(enabled: i == _selectedIndex, child: page),
+                ],
+              ),
             ),
+            extendBody: true,
+            bottomNavigationBar: keyboardOpen
+                ? null
+                : IosBottomDock(
+                    selectedIndex: _selectedIndex,
+                    onSelect: _selectTab,
+                  ),
           ),
-          extendBody: true,
-          bottomNavigationBar: keyboardOpen
-              ? null
-              : IosBottomDock(
-                  selectedIndex: _selectedIndex,
-                  onSelect: _selectTab,
-                ),
         ),
       ),
     );
