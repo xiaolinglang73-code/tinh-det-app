@@ -394,6 +394,10 @@ void main() {
     expect(GeminiVisionService.systemPrompt, contains('Xác định'));
     expect(GeminiVisionService.systemPrompt, contains('Cài đặt xơ màu'));
     expect(GeminiVisionService.systemPrompt, contains('CÙNG SỐ MÁY'));
+    expect(
+      GeminiVisionService.systemPrompt,
+      contains('BỎ QUA DÒNG CỌC 1–1'),
+    );
 
     final prompt = GeminiVisionService.buildPhotoPrompt(
       photoCount: 3,

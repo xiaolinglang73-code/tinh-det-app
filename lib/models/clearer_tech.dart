@@ -62,6 +62,18 @@ class ClearerTech {
     [cotton, spin, count, customer, remark, ...cellNotes].join(' '),
   ).replaceAll(',', '.');
 
+  /// Mọi ghi chú của dòng này trong Excel: cột 备注 trước, rồi tới comment ô.
+  late final List<String> allNotes = [
+    if (remark.isNotEmpty) remark,
+    ...cellNotes,
+  ];
+
+  /// Ghi chú hiện ở danh sách; bỏ comment ngày vì ngày đã có chỗ riêng.
+  late final String listNote = [
+    for (final note in allNotes)
+      if (dateNote == null || !note.startsWith('Ngày:')) note,
+  ].join('; ').replaceAll('\n', '; ');
+
   /// Ngày ghi trong comment của ô tháng, dạng "25/12"; `null` nếu không có.
   late final String? dateNote = () {
     for (final note in cellNotes) {
@@ -209,22 +221,23 @@ class ClearerSheet {
   /// Tên tab gọn: bỏ năm ở đầu.
   String get shortName => displayName
       .replaceFirst(RegExp(r'^20\d\d\s+'), '')
-      .replaceFirst('tổng hợp kỳ', 'KỲ');
+      .replaceFirst('tổng hợp xưởng', 'XƯỞNG');
 
   /// Tên bảng dễ đọc hơn khi tên sheet viết bằng tiếng Trung.
   String get displayName => name
       .replaceAll(RegExp('络[菲非]'), ' LOEPFE ')
       .replaceAll('自络工艺汇总', ' tổng hợp ')
       .replaceAll('自络工艺', ' ')
-      .replaceAll('一期', ' kỳ 1 ')
-      .replaceAll('二期', ' kỳ 2 ')
+      .replaceAll('一期', ' xưởng 1 ')
+      .replaceAll('二期', ' xưởng 2 ')
       .replaceAll('年', ' ')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
   /// Thông số của [tech] gom theo nhóm, bỏ các ô trống. Cột liền nhau cùng tên
   /// (như NSL1 % và NSL1 cm) nằm chung một dòng.
-  List<({String group, List<(String name, List<String> values)> rows})> groupsOf(
+  List<({String group, List<(String name, List<String> values)> rows})>
+      groupsOf(
     ClearerTech tech,
   ) {
     final result = <({String group, List<(String, List<String>)> rows})>[];
@@ -259,9 +272,8 @@ class ClearerSheet {
   factory ClearerSheet.fromJson(Map<String, dynamic> json) => ClearerSheet(
         name: (json['name'] as String?) ?? '',
         sourceFile: (json['sourceFile'] as String?) ?? '',
-        importedAt:
-            DateTime.tryParse((json['importedAt'] as String?) ?? '') ??
-                DateTime(2000),
+        importedAt: DateTime.tryParse((json['importedAt'] as String?) ?? '') ??
+            DateTime(2000),
         columns: [
           for (final c in (json['columns'] as List?) ?? const [])
             ClearerColumn.fromJson(c as List),
@@ -294,8 +306,7 @@ class ClearerLibrary {
         'sheets': [for (final s in sheets) s.toJson()],
       };
 
-  factory ClearerLibrary.fromJson(Map<String, dynamic> json) =>
-      ClearerLibrary([
+  factory ClearerLibrary.fromJson(Map<String, dynamic> json) => ClearerLibrary([
         for (final s in (json['sheets'] as List?) ?? const [])
           ClearerSheet.fromJson(Map<String, dynamic>.from(s as Map)),
       ]);

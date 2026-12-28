@@ -374,6 +374,15 @@ class AppTheme {
           borderRadius: BorderRadius.circular(radiusCard),
         ),
       ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: fillLight,
+        surfaceTintColor: Colors.transparent,
+        elevation: 10,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusCard),
+          side: const BorderSide(color: lineLight),
+        ),
+      ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
@@ -453,6 +462,15 @@ class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusCard),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: fillDark,
+        surfaceTintColor: Colors.transparent,
+        elevation: 10,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusCard),
+          side: const BorderSide(color: lineDark),
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(

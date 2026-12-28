@@ -375,6 +375,13 @@ class _TechRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: small,
                   ),
+                  if (tech.listNote.isNotEmpty)
+                    Text(
+                      'Ghi chú: ${tech.listNote}',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: small?.copyWith(color: AppTone.warn(isDark).fg),
+                    ),
                 ],
               ),
             ),

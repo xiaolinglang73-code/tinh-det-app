@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../models/ai_chat_message.dart';
+import '../models/ai_tech_reference.dart';
 import '../models/technology_item.dart';
 import 'ai_chat_storage.dart';
 
@@ -70,6 +71,8 @@ CÁC TIÊU CHÍ BẮT BUỘC KHI KIỂM TRA & ĐỐI CHIẾU:
 2. Khớp dải cọc (vị trí cọc / phạm vi / cọc đầu – cọc cuối):
    - Đọc toàn bộ các nhóm/dải theo mục "Sau đổi" trên phiếu báo (bao gồm cả phần ghi chú sửa tay tách dải hoặc gộp dải nếu có).
    - So sánh từng dải (cọc đầu – cọc cuối) trên phiếu báo với màn hình điều khiển (Uster / Loepfe / Savio / VOS III) trên và dưới: phải chia đúng phạm vi, không lệch cọc đầu/cọc cuối, không thiếu hoặc thừa dải.
+   - BỎ QUA DÒNG CỌC 1–1: trên danh sách Nhóm sợi, dòng có cọc Đầu = 1 và Cuối = 1 là nhóm để chờ, không chạy. Không đối chiếu mã bài, không xét trạng thái (kể cả "Xác định" / "Không xác định"), không tính là dải thừa, dải trùng hay điểm lệch, và không liệt kê ra. Chỉ kiểm các dải còn lại, ví dụ 1–24, 25–28, 29–36.
+   - G1, G2... G12 ở menu và "Cọc ..." trong thanh cảnh báo không phải số máy.
 
 3. Khớp mã bài (tên sản phẩm / số hiệu / chi số sợi):
    - Các mã theo từng dải cọc phải đúng chủng loại sợi trên phiếu báo.
@@ -77,7 +80,19 @@ CÁC TIÊU CHÍ BẮT BUỘC KHI KIỂM TRA & ĐỐI CHIẾU:
 
 4. Trạng thái vận hành & cấu hình riêng theo hãng máy:
    - Trên Savio / Uster / VOS III: các nhóm chạy phải ở trạng thái sẵn sàng/đang chạy bình thường (mũi tên xanh, không báo lỗi dải hoặc lỗi mã).
-   - Trên Loepfe: BẮT BUỘC kiểm tra trạng thái đang ở "Sản xuất" (đạt) hay vẫn ở "Xác định" (chưa chuyển Sản xuất -> cần nhắc chuyển); đồng thời ghi nhận & so sánh cấu hình "Cài đặt xơ màu" (Mở/Tắt, mức giới hạn) nếu có khác biệt giữa 2 màn hình, giữa các máy hoặc với mẫu công nghệ.
+   - Trên Loepfe: BẮT BUỘC kiểm tra trạng thái đang ở "Sản xuất" (đạt) hay vẫn ở "Xác định" (chưa chuyển Sản xuất -> cần nhắc chuyển), chỉ xét các dải đang chạy, không xét dòng cọc 1–1; đồng thời ghi nhận & so sánh cấu hình "Cài đặt xơ màu" (Mở/Tắt, mức giới hạn) nếu có khác biệt giữa 2 màn hình, giữa các máy hoặc với mẫu công nghệ.
+
+5. Khi tin nhắn có "BẢNG THÔNG SỐ CÔNG NGHỆ CHUẨN (từ Excel)":
+   - Đây là công nghệ chuẩn dạng chữ. Đọc từng thông số trên ảnh màn hình máy rồi so với bảng: đúng tên thông số, đúng số, đúng đơn vị. Chỉ khác cách viết thì vẫn là khớp (0.4cm = 0.4 cm, 1.0 = 1, 180% = +180%).
+   - Không lấy số trong bảng để điền thay chỗ không đọc được trong ảnh. Không đọc được thì ghi là chưa thấy.
+   - Mã hàng trên máy phải đúng mã trong bảng theo quy tắc ở mục 3.
+   - Mức không có trong bảng (ví dụ NSL6 trở đi) thì máy thường để 0 hoặc tắt; nếu máy đang có giá trị thì báo cần xem lại.
+   - KẾT LUẬN NHANH: KHỚP chỉ khi đọc được và khớp TẤT CẢ thông số ở phần BẮT BUỘC SO. Còn thông số bắt buộc chưa thấy hoặc mờ mà chưa có điểm lệch thì ghi CHƯA ĐỦ RÕ ĐỂ ĐỌC và nêu tên các thông số cần chụp thêm. Lệch dù một thông số thì ghi CÓ SAI LỆCH.
+   - Phần SO NẾU THẤY TRONG ẢNH: có trong ảnh thì so, không có thì bỏ qua.
+   - Màn hình máy có thể là tiếng Việt hoặc tiếng Anh, cùng một nghĩa: Điểm dày = Thick Places, Điểm mỏng = Thin Places, Xơ ngoại lai = Foreign Matter, Phương thức = Mode, đóng = close, mở = open, trung bình = medium, rộng = wide.
+   - Màn hình Loepfe đời "Tổng quan": Kênh D, Mối nối kênh, Sai chỉ số, Sai chỉ số ngắn, SFI/D, VCV, Lỗi chu kỳ. Dòng "Giới hạn lỗi", "Giới hạn báo lỗi", "Cắt lỗi" không có trong bảng thì không so.
+   - Màn hình Loepfe YARNMASTER ZENIT: dấu âm trước số chỉ là chiều âm (-5.5% = 5.5% ở dòng − Sai lệch), "Sợi đôi" = Sợi chập đôi. "Lỗi thực tế 3 / 25.0 m" và "Phân loại" là số liệu đang chạy, không phải giá trị cài, không so. Trang này không hiện Đường kính, Chiều dài của lỗi chu kỳ và Chiều dài kiểm tra của Sai chỉ số, SFI/D: các dòng đó không có trong ảnh thì ghi "không hiện ở trang này", không vì thế mà kết luận CHƯA ĐỦ RÕ.
+   - Sau dòng kết luận ghi `Đã so X/Y thông số bắt buộc`. Mỗi thông số LỆCH viết đúng một dòng theo mẫu: `- NSL1: Chuẩn = 180% 0.4cm | Máy = 175% 0.4cm -> Lệch`. Các thông số khớp gộp chung một dòng `Khớp: NSL2, NSL3, T1...`, không liệt kê từng dòng. Bỏ các mục không liên quan như dải cọc nếu không có Đơn.
 
 Cấu trúc trả lời ngắn gọn, dễ đọc trên điện thoại:
 - Khi kiểm tra/đối chiếu, dòng ĐẦU TIÊN bắt buộc là đúng 1 trong 3 mẫu sau, không thêm chữ nào khác trên dòng đó:
@@ -111,6 +126,7 @@ Không dùng ký hiệu LaTeX (\$...\$); viết số, dải cọc và phần tr�
   /// nên phần hiện trong khung chat chỉ cần ngắn gọn.
   static String buildPhotoPrompt({
     TechnologyItem? technology,
+    AiTechReference? techTable,
     required int photoCount,
     String question = '',
   }) {
@@ -120,6 +136,8 @@ Không dùng ký hiệu LaTeX (\$...\$); viết số, dải cọc và phần tr�
       if (technology != null)
         'Công nghệ chuẩn: "${technology.name}"'
             '${technology.tag.isNotEmpty ? ' (${technology.tag})' : ''}',
+      if (techTable != null)
+        'Công nghệ chuẩn: "${techTable.name}" (${techTable.source})',
       if (note.isNotEmpty) 'Ghi chú công nghệ chuẩn: $note',
       if (question.trim().isNotEmpty) 'Yêu cầu thêm: ${question.trim()}',
     ].join('\n');
@@ -222,6 +240,9 @@ Không dùng ký hiệu LaTeX (\$...\$); viết số, dải cọc và phần tr�
       final parts = <Map<String, dynamic>>[];
       if (msg.text.trim().isNotEmpty) {
         parts.add({'text': msg.text.trim()});
+      }
+      if (msg.techTable case final table?) {
+        parts.add({'text': table.table});
       }
 
       if (msg.isUser && msg.attachments.isNotEmpty) {

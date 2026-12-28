@@ -1,84 +1,68 @@
 part of 'clearer_tech_screen.dart';
 
-/// Xếp các khung thành hai cột theo đúng thứ tự trên máy, khung sau vào cột đang
-/// ngắn hơn nên không để lại khoảng trống lớn.
-class _PanelColumns extends StatelessWidget {
+/// Xếp các khung theo từng cặp trái - phải, đúng thứ tự trên máy. Hai khung một
+/// cặp cao bằng nhau nên mắt dò ngang không bị lệch hàng.
+class _PanelPairs extends StatelessWidget {
   final List<MachinePanel> panels;
-  final Map<(String, String), bool> marks;
-  final ValueChanged<(String, String)> onTapRow;
 
-  const _PanelColumns({
-    required this.panels,
-    required this.marks,
-    required this.onTapRow,
-  });
+  const _PanelPairs({required this.panels});
 
   static const double _gap = 8;
 
   @override
   Widget build(BuildContext context) {
     final isLargeText = MediaQuery.textScalerOf(context).scale(10) > 12.5;
-    Widget card(MachinePanel panel) => Padding(
-          padding: const EdgeInsets.only(bottom: _gap),
-          child: _MachinePanelCard(
-            panel: panel,
-            marks: marks,
-            onTapRow: onTapRow,
-          ),
-        );
-    if (isLargeText) {
-      return Column(children: [for (final p in panels) card(p)]);
-    }
+    Widget card(MachinePanel panel) => _MachinePanelCard(panel: panel);
 
     final sections = <Widget>[];
-    var left = <Widget>[];
-    var right = <Widget>[];
-    var leftWeight = 0.0;
-    var rightWeight = 0.0;
-    void closeColumns() {
-      if (left.isEmpty) return;
-      sections.add(
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: Column(children: left)),
-            const SizedBox(width: _gap),
-            Expanded(child: Column(children: right)),
-          ],
-        ),
-      );
-      left = [];
-      right = [];
-      leftWeight = rightWeight = 0;
-    }
-
+    MachinePanel? left;
     for (final panel in panels) {
-      if (panel.isLong) {
-        closeColumns();
+      if (isLargeText || panel.isLong) {
+        if (left != null) sections.add(card(left));
+        left = null;
         sections.add(card(panel));
-      } else if (leftWeight <= rightWeight) {
-        left.add(card(panel));
-        leftWeight += panel.weight;
+      } else if (left == null) {
+        left = panel;
       } else {
-        right.add(card(panel));
-        rightWeight += panel.weight;
+        sections.add(
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: card(left)),
+                const SizedBox(width: _gap),
+                Expanded(child: card(panel)),
+              ],
+            ),
+          ),
+        );
+        left = null;
       }
     }
-    closeColumns();
-    return Column(children: sections);
+    if (left != null) sections.add(card(left));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, section) in sections.indexed) ...[
+          if (i > 0) const SizedBox(height: _gap),
+          section,
+        ],
+      ],
+    );
   }
 }
 
-/// Khung thông số có thanh tiêu đề như trên máy; chạm từng dòng để đánh dấu.
+/// Khung thông số có thanh tiêu đề như trên máy.
 class _MachinePanelCard extends StatelessWidget {
   final MachinePanel panel;
-  final Map<(String, String), bool> marks;
-  final ValueChanged<(String, String)> onTapRow;
+
+  /// Hàng thấp và chữ nhỏ hơn, dùng khi xem ngang.
+  final bool isDense;
 
   const _MachinePanelCard({
     required this.panel,
-    required this.marks,
-    required this.onTapRow,
+    this.isDense = false,
   });
 
   @override
@@ -101,7 +85,10 @@ class _MachinePanelCard extends StatelessWidget {
               color: AppTheme.bandOf(isDark),
               border: Border(bottom: BorderSide(color: line)),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: isDense ? 7 : 9,
+              vertical: isDense ? 3 : 6,
+            ),
             child: Text(
               panel.title,
               maxLines: 1,
@@ -122,12 +109,7 @@ class _MachinePanelCard extends StatelessWidget {
               ),
             ),
           for (final row in panel.rows)
-            _MachineRowTile(
-              row: row,
-              mark: marks[(panel.title, row.label)],
-              onTap:
-                  row.isInfo ? null : () => onTapRow((panel.title, row.label)),
-            ),
+            _MachineRowTile(row: row, isDense: isDense),
         ],
       ),
     );
@@ -136,34 +118,22 @@ class _MachinePanelCard extends StatelessWidget {
 
 class _MachineRowTile extends StatelessWidget {
   final MachineRow row;
+  final bool isDense;
 
-  /// `true` đã khớp với máy, `false` lệch, `null` chưa so.
-  final bool? mark;
-  final VoidCallback? onTap;
-
-  const _MachineRowTile({
-    required this.row,
-    required this.mark,
-    required this.onTap,
-  });
+  const _MachineRowTile({required this.row, required this.isDense});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final tone = switch (mark) {
-      true => AppTone.ok(isDark),
-      false => AppTone.bad(isDark),
-      null => null,
-    };
     final muted = AppTheme.mutedOf(isDark);
     final isQuiet = row.isUnset || row.isInfo;
     final valueStyle = TextStyle(
-      fontSize: 14.5,
-      height: 1.3,
+      fontSize: isDense ? 13 : 14.5,
+      height: isDense ? 1.2 : 1.3,
       fontWeight: isQuiet ? FontWeight.w400 : FontWeight.w700,
       letterSpacing: -0.2,
-      color: tone?.fg ?? (isQuiet ? muted : AppTheme.inkOf(isDark)),
+      color: isQuiet ? muted : AppTheme.inkOf(isDark),
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     // Nhãn dài như "PF Number of periods" cần nhiều chỗ hơn các cột số.
@@ -175,180 +145,47 @@ class _MachineRowTile extends StatelessWidget {
           child: Text(text, style: valueStyle),
         );
 
-    return Semantics(
-      button: onTap != null,
-      value: switch (mark) {
-        true => 'đã khớp',
-        false => 'lệch',
-        null => onTap == null ? '' : 'chưa so',
-      },
-      child: InkWell(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: Motion.of(context, Motion.quick),
-          constraints: const BoxConstraints(minHeight: 32),
-          color: tone?.bg ?? AppTheme.fillOf(isDark),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Container(
+      constraints: BoxConstraints(minHeight: isDense ? 23 : 32),
+      padding: EdgeInsets.symmetric(
+        horizontal: isDense ? 7 : 9,
+        vertical: isDense ? 2 : 4,
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    flex: isTwoColumn ? 9 : 5,
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            row.label,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: tone?.fg ??
-                                  (isQuiet ? muted : AppTheme.inkOf(isDark)),
-                            ),
-                          ),
-                        ),
-                        if (mark != null)
-                          PopOnChange(
-                            trigger: mark,
-                            from: 0.2,
-                            child: Icon(
-                              mark! ? Icons.check_rounded : Icons.close_rounded,
-                              size: 15,
-                              color: tone!.fg,
-                            ),
-                          ),
-                      ],
-                    ),
+              Expanded(
+                flex: isTwoColumn ? 9 : 5,
+                child: Text(
+                  row.label,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: isDense ? 12 : null,
+                    height: isDense ? 1.15 : null,
+                    color: isQuiet ? muted : AppTheme.inkOf(isDark),
                   ),
-                  if (isTwoColumn) ...[
-                    Expanded(flex: 9, child: value(row.cells[0])),
-                    const SizedBox(width: 5),
-                    Expanded(flex: 10, child: value(row.cells[1])),
-                  ] else if (!row.isLong) ...[
-                    const SizedBox(width: 6),
-                    Flexible(
-                      flex: 4,
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: value(row.text),
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
-              if (row.isLong) Text(row.cells.join('\n'), style: valueStyle),
+              if (isTwoColumn) ...[
+                Expanded(flex: 9, child: value(row.cells[0])),
+                const SizedBox(width: 5),
+                Expanded(flex: 10, child: value(row.cells[1])),
+              ] else if (!row.isLong) ...[
+                const SizedBox(width: 6),
+                Flexible(
+                  flex: 4,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: value(row.text),
+                  ),
+                ),
+              ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Thanh dưới cùng: đã so được bao nhiêu dòng, dòng nào lệch.
-class _CompareBar extends StatelessWidget {
-  final int total;
-  final Map<(String, String), bool> marks;
-  final VoidCallback onReset;
-
-  const _CompareBar({
-    required this.total,
-    required this.marks,
-    required this.onReset,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final wrong = [
-      for (final e in marks.entries)
-        if (!e.value) e.key.$2,
-    ];
-    final done = marks.length;
-    final (Color fg, String title, String detail) = switch (done) {
-      0 => (
-          AppTheme.inkOf(isDark),
-          'So với máy',
-          'Chạm dòng: 1 lần là khớp, 2 lần là lệch',
-        ),
-      _ when wrong.isNotEmpty => (
-          AppTone.bad(isDark).fg,
-          '${wrong.length} dòng lệch, đã so $done/$total',
-          wrong.join(', '),
-        ),
-      _ when done == total => (
-          AppTone.ok(isDark).fg,
-          'Khớp hết $total dòng',
-          'Máy cài đúng công nghệ này',
-        ),
-      _ => (
-          AppTone.ok(isDark).fg,
-          'Đã khớp $done/$total dòng',
-          'Còn ${total - done} dòng chưa so',
-        ),
-    };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: isDark ? AppTheme.night : AppTheme.paper,
-        border: Border(top: BorderSide(color: AppTheme.lineOf(isDark))),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: total == 0 ? 0 : done / total),
-              duration: Motion.of(context, Motion.enter),
-              curve: Motion.curve,
-              builder: (_, v, __) => LinearProgressIndicator(
-                value: v,
-                minHeight: 4,
-                color: fg,
-                backgroundColor: AppTheme.fillOf(isDark),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 9, 10, 9),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        PopOnChange(
-                          // Chỉ bật khi đổi trạng thái, không phải mỗi dòng.
-                          trigger: (done == total, wrong.length),
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: fg,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          detail,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (done > 0)
-                    TextButton(
-                      onPressed: onReset,
-                      child: const Text('So lại'),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          if (row.isLong) Text(row.cells.join('\n'), style: valueStyle),
+        ],
       ),
     );
   }

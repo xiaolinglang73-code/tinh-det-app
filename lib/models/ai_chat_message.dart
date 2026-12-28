@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 
 import '../utils/vietnamese_search.dart';
+import 'ai_tech_reference.dart';
 
 /// Vai trò của từng ảnh trong phiên kiểm tra đối chiếu KCS.
 enum AiAttachmentRole {
@@ -114,6 +115,9 @@ class AiChatMessage {
   final bool isError;
   final String? referenceTechName;
 
+  /// Bảng thông số công nghệ từ Excel gửi kèm lượt này.
+  final AiTechReference? techTable;
+
   const AiChatMessage({
     required this.id,
     required this.isUser,
@@ -122,6 +126,7 @@ class AiChatMessage {
     this.attachments = const [],
     this.isError = false,
     this.referenceTechName,
+    this.techTable,
   });
 
   AiChatMessage copyWith({
@@ -132,6 +137,7 @@ class AiChatMessage {
     List<AiChatAttachment>? attachments,
     bool? isError,
     String? referenceTechName,
+    AiTechReference? techTable,
   }) {
     return AiChatMessage(
       id: id ?? this.id,
@@ -141,6 +147,7 @@ class AiChatMessage {
       attachments: attachments ?? this.attachments,
       isError: isError ?? this.isError,
       referenceTechName: referenceTechName ?? this.referenceTechName,
+      techTable: techTable ?? this.techTable,
     );
   }
 
@@ -153,6 +160,7 @@ class AiChatMessage {
       'attachments': attachments.map((a) => a.toJson()).toList(),
       'isError': isError,
       if (referenceTechName != null) 'referenceTechName': referenceTechName,
+      if (techTable != null) 'techTable': techTable!.toJson(),
     };
   }
 
@@ -176,6 +184,7 @@ class AiChatMessage {
       attachments: atts,
       isError: (json['isError'] as bool?) ?? false,
       referenceTechName: json['referenceTechName'] as String?,
+      techTable: AiTechReference.fromJson(json['techTable']),
     );
   }
 }

@@ -121,7 +121,7 @@ void main() {
 
   test('đọc tiêu đề nhiều tầng, dòng ẩn, phần trăm và ghi chú ô', () {
     final sheet = sheets.single;
-    expect(sheet.displayName, '2026 USTER tổng hợp kỳ 2');
+    expect(sheet.displayName, '2026 USTER tổng hợp xưởng 2');
     expect(sheet.items.length, 3);
 
     final first = sheet.items.first;
@@ -199,7 +199,7 @@ void main() {
       ],
       [
         [
-          'NSL Thick Places',
+          'Điểm dày NSL',
           'NSL1 165%  0.4cm',
           'NSL2 185%  1.0cm',
           'NSL3 140%  2.0cm',
@@ -210,14 +210,14 @@ void main() {
           'NSL8 20%  120.0cm',
         ],
         [
-          'T Thin Places',
+          'T - Điểm mỏng',
           'T1 -42%  3.2cm',
           'T2 -32%  12.0cm',
           'T3 -25%  32.0cm',
           'T4 -17%  120.0cm',
           'T5 0%  0.0cm',
         ],
-        ['PF', 'PF Sensitivity 33%', 'PF Number of periods 20'],
+        ['PF/CY', 'PF Độ nhạy 33%', 'PF Số lỗi của chu kỳ 20'],
         [
           'C/CC',
           'Cp +8.0%  6.0m',
@@ -226,13 +226,13 @@ void main() {
           'CCm -20.0%  -11.0%',
           'CC dài 2.0m  12.0m',
         ],
-        ['Jp Splice', 'Jp adjust to NSL close 5%'],
-        ['FD Foreign Matter', 'FD1 0.0%  0.0cm'],
-        ['VEG', 'Mode medium'],
+        ['Mối nối Jp', 'Điều chỉnh Jp theo NSL đóng 5%'],
+        ['Xơ ngoại lai FD', 'FD1 0.0%  0.0cm'],
+        ['VEG', 'Phương thức trung bình'],
         ['PP', 'PP1 0.0%  0.0cm'],
       ],
     );
-    expect(panels.others.map((p) => p.title), ['Jm Splice', 'CV']);
+    expect(panels.others.map((p) => p.title), ['Mối nối Jm', 'CV']);
   });
 
   test('file không phải bảng công nghệ thì trả về rỗng', () {
@@ -341,7 +341,7 @@ void main() {
     expect(versions.first.dateNote, '13/11');
   });
 
-  testWidgets('chia tab như Excel, mới trước cũ sau, so được với máy',
+  testWidgets('chia tab như Excel, mới trước cũ sau, giữ ghi chú Excel',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -383,7 +383,7 @@ void main() {
     final search = find.byKey(const ValueKey('tech_search_field'));
     await tester.enterText(search, 'rieng');
     await tester.pump();
-    expect(find.text('Không có trong USTER KỲ 2'), findsOneWidget);
+    expect(find.text('Không có trong USTER XƯỞNG 2'), findsOneWidget);
     await tester.tap(find.text('Mở USTER PUSHU (1)'));
     await tester.pumpAndSettle();
     expect(find.text('888'), findsOneWidget);
@@ -408,8 +408,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 công nghệ'), findsOneWidget);
 
+    // Ghi chú trong Excel hiện ngay ở danh sách và đủ trong trang chi tiết
+    expect(find.textContaining('Ghi chú: NSL1 210->215'), findsOneWidget);
     await tester.tap(find.text('D83CSR10-T'));
     await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('tech_excel_notes')),
+        matching: find.textContaining('NSL1 210->215'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Bản cũ'), findsOneWidget);
     expect(find.text('230%'), findsOneWidget);
     expect(find.text('0.4cm'), findsOneWidget);
@@ -424,13 +433,12 @@ void main() {
     expect(find.text('200%'), findsOneWidget);
     expect(find.textContaining('trước'), findsNothing);
 
-    // So với máy: chạm 1 lần là khớp, 2 lần là lệch, 3 lần thì bỏ dấu
-    expect(find.text('So với máy'), findsOneWidget);
-    for (final expected in ['Đã khớp 1/', '1 dòng lệch', 'So với máy']) {
-      await tester.tap(find.text('NSL1').first);
-      await tester.pump();
-      expect(find.textContaining(expected), findsOneWidget);
-    }
+    // Trang này chỉ để xem, việc so với máy nằm ở Kiểm máy
+    expect(find.text('So với máy'), findsNothing);
+    expect(find.text('So bằng ảnh'), findsNothing);
+    await tester.tap(find.text('NSL1').first, warnIfMissed: false);
+    await tester.pump();
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -481,5 +489,59 @@ void main() {
     await tester.tap(find.text('Giữ bản đang có'));
     await tester.pumpAndSettle();
     expect(find.text('4 công nghệ'), findsOneWidget);
+  });
+
+  testWidgets('xóa tất cả bảng có hỏi lại, bấm Hủy thì giữ nguyên',
+      (tester) async {
+    final dir = Directory.systemTemp.createTempSync('det_delete_all_');
+    ClearerTechStorage.instance.setBaseDirForTest(dir);
+    addTearDown(() {
+      ClearerTechStorage.instance.setBaseDirForTest(null);
+      dir.deleteSync(recursive: true);
+    });
+    final other = ClearerSheet(
+      name: '2026 USTER PUSHU',
+      sourceFile: 'x',
+      importedAt: DateTime(2026),
+      columns: const [],
+      items: [ClearerTech(row: 1, code: 'M', month: 1)],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ClearerTechScreen(
+          initialLibrary: ClearerLibrary([...sheets, other]),
+        ),
+      ),
+    );
+
+    Future<void> openDialog() async {
+      await tester.tap(find.byTooltip('Xóa bảng'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xóa tất cả bảng'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('cả 2 bảng, 4 công nghệ'), findsOneWidget);
+    }
+
+    await openDialog();
+    await tester.tap(find.text('Hủy'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 công nghệ'), findsOneWidget);
+
+    await openDialog();
+    await tester.tap(find.widgetWithText(FilledButton, 'Xóa tất cả'));
+    // Ghi file thật nên xen kẽ thời gian thật và khung hình.
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa có công nghệ nào'), findsOneWidget);
+    final saved = await tester.runAsync(() {
+      ClearerTechStorage.instance.setBaseDirForTest(dir);
+      return ClearerTechStorage.instance.load();
+    });
+    expect(saved!.sheets, isEmpty);
   });
 }

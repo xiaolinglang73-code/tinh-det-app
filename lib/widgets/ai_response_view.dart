@@ -254,6 +254,9 @@ class SpindleRangeCheck {
   final String machine;
   final String verdict;
 
+  /// Bên trái so với máy là gì: "Đơn" hay "Chuẩn" (công nghệ).
+  final String sourceLabel;
+
   /// `true` khớp, `false` lệch, `null` cần xem lại.
   final bool? isMatch;
 
@@ -263,6 +266,7 @@ class SpindleRangeCheck {
     required this.machine,
     required this.verdict,
     required this.isMatch,
+    this.sourceLabel = 'Đơn',
   });
 
   static final RegExp _pattern = RegExp(
@@ -272,8 +276,18 @@ class SpindleRangeCheck {
     unicode: true,
   );
 
+  /// `NSL1: Chuẩn = 180% 0.4cm | Máy = 175% 0.4cm -> Lệch`.
+  static final RegExp _settingPattern = RegExp(
+    r'^\s*(?:[-•]\s*)?([^:=|]{1,34}?)\s*:\s*'
+    r'(?:chuẩn|công nghệ)[^=|]*=\s*(.+?)\s*\|\s*(?:màn hình|máy)[^=|]*=\s*(.+?)\s*(?:->|→)\s*(.+?)\s*$',
+    caseSensitive: false,
+    unicode: true,
+  );
+
   static SpindleRangeCheck? tryParse(String line) {
-    final match = _pattern.firstMatch(line.replaceAll(RegExp(r'[*`]'), ''));
+    final clean = line.replaceAll(RegExp(r'[*`]'), '');
+    final range = _pattern.firstMatch(clean);
+    final match = range ?? _settingPattern.firstMatch(clean);
     if (match == null) return null;
     final verdict = match.group(4)!;
     final norm = AiSessionVerdict.withoutNegatedMismatch(
@@ -289,7 +303,10 @@ class SpindleRangeCheck {
       isMatch = null;
     }
     return SpindleRangeCheck(
-      range: match.group(1)!.replaceAll(RegExp(r'\s'), ''),
+      range: range == null
+          ? match.group(1)!.trim()
+          : match.group(1)!.replaceAll(RegExp(r'\s'), ''),
+      sourceLabel: range == null ? 'Chuẩn' : 'Đơn',
       order: match.group(2)!,
       machine: match.group(3)!,
       verdict: verdict,
@@ -324,7 +341,7 @@ class _SpindleRangeTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 66,
+            width: 72,
             child: Text(
               row.range,
               style: theme.textTheme.titleSmall?.copyWith(
@@ -337,7 +354,7 @@ class _SpindleRangeTile extends StatelessWidget {
             child: SelectableText.rich(
               TextSpan(
                 children: [
-                  TextSpan(text: 'Đơn ', style: muted),
+                  TextSpan(text: '${row.sourceLabel} ', style: muted),
                   TextSpan(text: row.order, style: value),
                   TextSpan(text: '\nMáy ', style: muted),
                   TextSpan(

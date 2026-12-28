@@ -4,7 +4,10 @@ class _ClearerTechDetailScreen extends StatefulWidget {
   final ClearerSheet sheet;
   final ClearerTech initial;
 
-  const _ClearerTechDetailScreen({required this.sheet, required this.initial});
+  const _ClearerTechDetailScreen({
+    required this.sheet,
+    required this.initial,
+  });
 
   @override
   State<_ClearerTechDetailScreen> createState() =>
@@ -18,24 +21,20 @@ class _ClearerTechDetailScreenState extends State<_ClearerTechDetailScreen> {
   late final List<ClearerTech> _versions =
       widget.sheet.versionsOf(widget.initial);
 
-  /// Dấu khớp / lệch của từng dòng Excel, mất khi đóng màn hình.
-  final Map<int, Map<(String, String), bool>> _marksByRow = {};
-
-  Map<(String, String), bool> get _marks => _marksByRow[_current.row] ??= {};
-
-  /// Chưa so -> khớp -> lệch -> chưa so.
-  void _cycleMark((String, String) key) {
-    HapticFeedback.selectionClick();
-    setState(() {
-      switch (_marks[key]) {
-        case null:
-          _marks[key] = true;
-        case true:
-          _marks[key] = false;
-        case false:
-          _marks.remove(key);
-      }
-    });
+  Future<void> _openMachineView(MachinePanels panels) async {
+    final section = SectionStyle.of(context);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (context) => Theme(
+          data: Theme.of(context).copyWith(extensions: [section]),
+          child: _MachineViewScreen(
+            tech: _current,
+            panels: panels,
+          ),
+        ),
+      ),
+    );
   }
 
   String _versionLabel(ClearerTech tech) => [
@@ -129,21 +128,11 @@ class _ClearerTechDetailScreenState extends State<_ClearerTechDetailScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final tech = _current;
     final panels = MachinePanels.of(widget.sheet, tech);
-    final notes = [
-      if (tech.remark.isNotEmpty) tech.remark,
-      ...tech.cellNotes,
-    ];
     final meta = [
       if (tech.cotton.isNotEmpty) 'Phối bông ${tech.cotton}',
       if (tech.spin.isNotEmpty) tech.spin,
       if (tech.customer.isNotEmpty) tech.customer.replaceAll('\n', ' '),
     ].join(', ');
-
-    Widget panelColumns(List<MachinePanel> list) => _PanelColumns(
-          panels: list,
-          marks: _marks,
-          onTapRow: _cycleMark,
-        );
 
     return AdaptivePhoneFrame(
       child: AmbientBackdrop(
@@ -166,13 +155,13 @@ class _ClearerTechDetailScreenState extends State<_ClearerTechDetailScreen> {
               const SizedBox(width: 8),
             ],
           ),
-          bottomNavigationBar: _CompareBar(
-            total: panels.rows.values.where((r) => !r.isInfo).length,
-            marks: _marks,
-            onReset: () => setState(_marks.clear),
-          ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              18,
+              16,
+              24 + MediaQuery.paddingOf(context).bottom,
+            ),
             children: [
               SelectableText(
                 tech.code,
@@ -190,33 +179,79 @@ class _ClearerTechDetailScreenState extends State<_ClearerTechDetailScreen> {
                 count: _versions.length,
                 onTap: _versions.length > 1 ? _pickVersion : null,
               ),
-              if (notes.isNotEmpty) ...[
+              if (tech.allNotes.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                SelectableText(
-                  notes.join('\n'),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: AppTone.warn(isDark).fg,
+                _ExcelNotes(notes: tech.allNotes),
+              ],
+              if (panels.layouts.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const ValueKey('tech_machine_view'),
+                  onPressed: () => _openMachineView(panels),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppTheme.fillOf(isDark),
+                    side: BorderSide(color: AppTheme.lineOf(isDark)),
                   ),
+                  icon: const Icon(Icons.screen_rotation_rounded, size: 19),
+                  label: const Text('Xem ngang như màn hình máy'),
                 ),
               ],
               if (panels.overview.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                panelColumns(panels.overview),
+                const SizedBox(height: 12),
+                _PanelPairs(panels: panels.overview),
               ],
               if (panels.others.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 if (panels.overview.isNotEmpty) ...[
                   Text(
-                    'Không có ở Page 1 trên máy',
+                    'Không có ở trang Tổng quan trên máy',
                     style: theme.textTheme.titleSmall,
                   ),
                   const SizedBox(height: 8),
                 ],
-                panelColumns(panels.others),
+                _PanelPairs(panels: panels.others),
               ],
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Nguyên văn ghi chú trong Excel, đặt trên các thông số để không bị sót.
+class _ExcelNotes extends StatelessWidget {
+  final List<String> notes;
+
+  const _ExcelNotes({required this.notes});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = AppTone.warn(theme.brightness == Brightness.dark);
+    return Container(
+      key: const ValueKey('tech_excel_notes'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
+      decoration: BoxDecoration(
+        color: tone.bg,
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Ghi chú trong Excel',
+            style: theme.textTheme.titleSmall?.copyWith(color: tone.fg),
+          ),
+          const SizedBox(height: 3),
+          SelectableText(
+            notes.join('\n'),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppTheme.inkOf(theme.brightness == Brightness.dark),
+            ),
+          ),
+        ],
       ),
     );
   }

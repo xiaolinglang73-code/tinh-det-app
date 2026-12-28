@@ -366,160 +366,356 @@ class _AiSettingsModalState extends State<_AiSettingsModal> {
   }
 }
 
-class _TechnologyPickerSheet extends StatefulWidget {
-  final List<TechnologyItem> items;
+/// Chọn công nghệ để so: từ kho Excel hoặc từ ảnh công nghệ trong Sổ tay.
+class _ReferencePickerSheet extends StatefulWidget {
+  final List<TechnologyItem> photoItems;
   final Directory? imagesDir;
   final String? selectedId;
+  final AiTechReference? selectedTable;
 
-  const _TechnologyPickerSheet({
-    required this.items,
+  const _ReferencePickerSheet({
+    required this.photoItems,
     required this.imagesDir,
     required this.selectedId,
+    required this.selectedTable,
   });
 
   @override
-  State<_TechnologyPickerSheet> createState() => _TechnologyPickerSheetState();
+  State<_ReferencePickerSheet> createState() => _ReferencePickerSheetState();
 }
 
-class _TechnologyPickerSheetState extends State<_TechnologyPickerSheet> {
+class _ReferencePickerSheetState extends State<_ReferencePickerSheet> {
   String _query = '';
+  late bool _fromExcel = widget.selectedId == null;
+  ClearerLibrary? _library;
+  bool _loadFailed = false;
+
+  /// Bảng đang lọc; `null` là tất cả.
+  String? _sheetName;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    ClearerLibrary? library;
+    try {
+      library = await ClearerTechStorage.instance.load();
+    } catch (_) {
+      library = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _library = library ?? const ClearerLibrary();
+      _loadFailed = library == null;
+    });
+  }
+
+  int _score(String query, String name, String meta) {
+    if (query.isEmpty) return 1;
+    return VietnameseSearch.scorePrepared(
+      normalizedQuery: query,
+      normalizedName: name,
+      normalizedNote: meta,
+    );
+  }
+
+  List<(ClearerSheet, ClearerTech)> _excelMatches() {
+    // Máy ghi 9.5, Excel hay ghi 9,5: coi như nhau.
+    final query = VietnameseSearch.normalize(_query).replaceAll(',', '.');
+    return [
+      for (final sheet in _library?.sheets ?? const <ClearerSheet>[])
+        if (_sheetName == null || sheet.name == _sheetName)
+          for (final tech in sheet.newestFirst)
+            if (_score(query, tech.normalizedCode, tech.normalizedMeta) > 0)
+              (sheet, tech),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
 
-    final qNorm = VietnameseSearch.normalize(_query);
-    final filtered = qNorm.isEmpty
-        ? widget.items
-        : widget.items
-              .where(
-                (t) =>
-                    VietnameseSearch.scorePrepared(
-                      normalizedQuery: qNorm,
-                      normalizedName: t.normalizedName,
-                      normalizedNote: t.normalizedMeta,
-                    ) >
-                    0,
-              )
-              .toList();
-
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.78,
-      ),
-      child: AppSheetFrame(
-        borderRadius: 26,
-        child: Column(
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 38,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.withAlpha(90),
-                borderRadius: BorderRadius.circular(2),
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+        ),
+        child: AppSheetFrame(
+          borderRadius: 26,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 10, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Chọn công nghệ để so',
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Đóng',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: IosSegmentedSwitch<bool>(
+                  selectedValue: _fromExcel,
+                  onChanged: (v) => setState(() => _fromExcel = v),
+                  options: const [
+                    IosSegmentOption(value: true, label: 'Bảng Excel'),
+                    IosSegmentOption(value: false, label: 'Ảnh đã lưu'),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: TextField(
+                  key: const ValueKey('reference_search_field'),
+                  textInputAction: TextInputAction.search,
+                  autocorrect: false,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search_rounded, size: 21),
+                    hintText: _fromExcel ? 'Tìm mã hàng' : 'Tìm tên ảnh',
+                  ),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
+              Expanded(
+                child: _fromExcel ? _buildExcel(theme) : _buildPhotos(theme),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _message(String text) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(28),
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+      );
+
+  Widget _buildExcel(ThemeData theme) {
+    final library = _library;
+    if (library == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (library.sheets.isEmpty) {
+      return _message(
+        _loadFailed
+            ? 'Chưa đọc được kho công nghệ. Đóng bảng này rồi mở lại.'
+            : 'Chưa có công nghệ nào. Vào tab Công nghệ và nhập file Excel trước.',
+      );
+    }
+    final matches = _excelMatches();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (library.sheets.length > 1)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Row(
+              children: [
+                QuickValuePill(
+                  label: 'Tất cả',
+                  selected: _sheetName == null,
+                  onTap: () => setState(() => _sheetName = null),
+                ),
+                for (final s in library.sheets) ...[
+                  const SizedBox(width: 6),
+                  QuickValuePill(
+                    label: s.shortName,
+                    selected: _sheetName == s.name,
+                    onTap: () => setState(() => _sheetName = s.name),
+                  ),
+                ],
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 14, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Chọn công nghệ chuẩn đối chiếu',
-                      style: theme.textTheme.titleMedium?.copyWith(
+          ),
+        Expanded(
+          child: matches.isEmpty
+              ? _message('Không có mã nào khớp.')
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  itemCount: matches.length,
+                  itemBuilder: (context, i) {
+                    final (sheet, tech) = matches[i];
+                    return _buildExcelRow(theme, sheet, tech);
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildExcelRow(ThemeData theme, ClearerSheet sheet, ClearerTech tech) {
+    final isDark = theme.brightness == Brightness.dark;
+    final current = widget.selectedTable;
+    final selected = current != null &&
+        current.name == tech.code &&
+        current == AiTechReference.fromExcel(sheet, tech);
+    return _pickRow(
+      theme: theme,
+      selected: selected,
+      onTap: () => Navigator.pop(
+        context,
+        AiTechReference.fromExcel(sheet, tech),
+      ),
+      title: tech.code,
+      subtitle: Text.rich(
+        TextSpan(
+          children: [
+            if (sheet.isOutdated(tech))
+              TextSpan(
+                text: 'Bản cũ  ',
+                style: TextStyle(
+                  color: AppTone.warn(isDark).fg,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            TextSpan(
+              text: [
+                sheet.shortName,
+                'tháng ${sheet.monthOf(tech)}',
+                if (tech.count.isNotEmpty) 'chỉ số ${tech.count}',
+              ].join(', '),
+            ),
+          ],
+        ),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodySmall,
+      ),
+    );
+  }
+
+  Widget _buildPhotos(ThemeData theme) {
+    if (widget.photoItems.isEmpty) {
+      return _message(
+        'Chưa có ảnh công nghệ nào. Vào Sổ tay để chụp và lưu trước.',
+      );
+    }
+    final query = VietnameseSearch.normalize(_query);
+    final items = [
+      for (final t in widget.photoItems)
+        if (_score(query, t.normalizedName, t.normalizedMeta) > 0) t,
+    ];
+    if (items.isEmpty) return _message('Không có ảnh nào khớp.');
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      itemCount: items.length,
+      itemBuilder: (context, i) {
+        final item = items[i];
+        final dir = widget.imagesDir;
+        final placeholder = ColoredBox(
+          color: SectionStyle.of(context).tint.withAlpha(36),
+          child: Icon(
+            Icons.image_outlined,
+            color: SectionStyle.of(context).tint,
+          ),
+        );
+        return _pickRow(
+          theme: theme,
+          selected: item.id == widget.selectedId,
+          onTap: () => Navigator.pop(context, item),
+          leading: ClipRRect(
+            borderRadius: BorderRadius.circular(11),
+            child: SizedBox.square(
+              dimension: 46,
+              child: dir == null || item.imageFileNames.isEmpty
+                  ? placeholder
+                  : CachedFileThumb(
+                      file: File(p.join(dir.path, item.imageFileNames.first)),
+                      width: 46,
+                      height: 46,
+                      fallback: placeholder,
+                    ),
+            ),
+          ),
+          title: item.name,
+          subtitle: Text(
+            '${item.imageFileNames.length} ảnh'
+            '${item.note.isNotEmpty ? ', ${item.note}' : ''}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _pickRow({
+    required ThemeData theme,
+    required bool selected,
+    required VoidCallback onTap,
+    required String title,
+    required Widget subtitle,
+    Widget? leading,
+  }) {
+    final isDark = theme.brightness == Brightness.dark;
+    final tint = SectionStyle.of(context).tint;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: AppPressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+          decoration: BoxDecoration(
+            color: AppTheme.fillOf(isDark),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? tint : AppTheme.lineOf(isDark),
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              if (leading != null) ...[leading, const SizedBox(width: 12)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: TextField(
-                decoration: const InputDecoration(
-                  isDense: true,
-                  prefixIcon: Icon(Icons.search_rounded, size: 19),
-                  hintText: 'Tìm tên công nghệ mẫu...',
+                    const SizedBox(height: 2),
+                    subtitle,
+                  ],
                 ),
-                onChanged: (val) => setState(() => _query = val),
               ),
-            ),
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                itemCount: filtered.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final item = filtered[index];
-                  final selected = item.id == widget.selectedId;
-                  File? thumb;
-                  if (widget.imagesDir != null &&
-                      item.imageFileNames.isNotEmpty) {
-                    thumb = File(
-                      '${widget.imagesDir!.path}${Platform.pathSeparator}${item.imageFileNames.first}',
-                    );
-                  }
-                  return Material(
-                    color: selected
-                        ? SectionStyle.of(context).tint.withAlpha(24)
-                        : AppTheme.fillOf(isDark),
-                    borderRadius: BorderRadius.circular(14),
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      onTap: () => Navigator.pop(context, item),
-                      leading: ClipRRect(
-                        borderRadius: BorderRadius.circular(9),
-                        child: SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: thumb != null
-                              ? CachedFileThumb(
-                                  file: thumb,
-                                  width: 44,
-                                  height: 44,
-                                  fallback: Container(
-                                    color: Colors.black12,
-                                    child: const Icon(Icons.image_outlined),
-                                  ),
-                                )
-                              : Container(
-                                  color: SectionStyle.of(context).tint
-                                      .withAlpha(40),
-                                  child: const Icon(Icons.image_outlined),
-                                ),
-                        ),
-                      ),
-                      title: Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text(
-                        '${item.imageFileNames.length} ảnh chuẩn'
-                        '${item.note.isNotEmpty ? " • ${item.note}" : ""}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: selected
-                          ? Icon(
-                              Icons.check_circle_rounded,
-                              color: SectionStyle.of(context).tint,
-                            )
-                          : const Icon(Icons.chevron_right_rounded),
-                    ),
-                  );
-                },
+              Icon(
+                selected
+                    ? Icons.check_circle_rounded
+                    : Icons.chevron_right_rounded,
+                color: selected ? tint : AppTheme.mutedOf(isDark),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

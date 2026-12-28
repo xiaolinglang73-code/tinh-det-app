@@ -16,6 +16,7 @@ import '../widgets/vivid.dart';
 
 part 'clearer_tech_detail_screen.dart';
 part 'clearer_tech_list.dart';
+part 'clearer_tech_machine_view.dart';
 part 'clearer_tech_panels.dart';
 
 List<ClearerSheet> _parseTechFile(({Uint8List bytes, String name}) input) =>
@@ -255,13 +256,18 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
     if (mounted) _showSnack(message, isError: true);
   }
 
-  Future<void> _deleteSheet(ClearerSheet sheet) async {
+  /// Xóa một bảng, hoặc mọi bảng khi [sheets] là cả kho.
+  Future<void> _deleteSheets(List<ClearerSheet> sheets) async {
+    final isAll = sheets.length > 1;
+    final count = sheets.fold(0, (sum, s) => sum + s.items.length);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Xóa bảng này?'),
+        title: Text(isAll ? 'Xóa tất cả bảng?' : 'Xóa bảng này?'),
         content: Text(
-          'Xóa ${sheet.items.length} công nghệ của "${sheet.shortName}" khỏi app. File Excel gốc không bị ảnh hưởng.',
+          isAll
+              ? 'Xóa cả ${sheets.length} bảng, $count công nghệ khỏi app. File Excel gốc không bị ảnh hưởng, muốn dùng lại thì nhập lại file.'
+              : 'Xóa $count công nghệ của "${sheets.single.shortName}" khỏi app. File Excel gốc không bị ảnh hưởng.',
         ),
         actions: [
           TextButton(
@@ -274,15 +280,16 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
               backgroundColor: Theme.of(dialogContext).colorScheme.error,
               foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
-            child: const Text('Xóa'),
+            child: Text(isAll ? 'Xóa tất cả' : 'Xóa'),
           ),
         ],
       ),
     );
     if (confirmed != true) return;
+    final names = {for (final s in sheets) s.name};
     final next = ClearerLibrary([
       for (final s in _library.sheets)
-        if (s.name != sheet.name) s,
+        if (!names.contains(s.name)) s,
     ]);
     try {
       await ClearerTechStorage.instance.save(next);
@@ -290,7 +297,10 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
       _failImport('Chưa xóa được. Vui lòng thử lại.');
       return;
     }
-    if (mounted) setState(() => _setLibrary(next));
+    if (!mounted) return;
+    if (next.sheets.isEmpty) _searchController.clear();
+    setState(() => _setLibrary(next));
+    _showSnack('Đã xóa $count công nghệ.');
   }
 
   Future<void> _pick<T extends Object>({
@@ -337,7 +347,10 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
       MaterialPageRoute<void>(
         builder: (_) => SectionScope(
           section: AppSection.technology,
-          child: _ClearerTechDetailScreen(sheet: _sheet, initial: tech),
+          child: _ClearerTechDetailScreen(
+            sheet: _sheet,
+            initial: tech,
+          ),
         ),
       ),
     );
@@ -363,14 +376,42 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
               onPressed: _isImporting || _isLoading ? null : _import,
             ),
             if (hasData)
-              PopupMenuButton<ClearerSheet>(
+              PopupMenuButton<List<ClearerSheet>>(
                 tooltip: 'Xóa bảng',
                 enabled: !_isImporting,
                 icon: const Icon(Icons.more_horiz_rounded),
-                onSelected: _deleteSheet,
+                onSelected: _deleteSheets,
                 itemBuilder: (_) => [
                   for (final s in _library.sheets)
-                    PopupMenuItem(value: s, child: Text('Xóa ${s.shortName}')),
+                    PopupMenuItem(
+                      value: [s],
+                      child: Text('Xóa ${s.shortName}'),
+                    ),
+                  if (_library.sheets.length > 1) ...[
+                    const PopupMenuDivider(),
+                    PopupMenuItem(
+                      value: _library.sheets,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.delete_sweep_outlined,
+                            size: 21,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          const SizedBox(width: 9),
+                          Flexible(
+                            child: Text(
+                              'Xóa tất cả bảng',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               )
             else

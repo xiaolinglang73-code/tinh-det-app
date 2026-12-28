@@ -7,10 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../models/ai_chat_message.dart';
+import '../models/ai_tech_reference.dart';
+import '../models/clearer_tech.dart';
 import '../models/technology_item.dart';
 import '../services/ai_chat_storage.dart';
 import '../services/ai_settings_storage.dart';
 import '../services/camera_permission_service.dart';
+import '../services/clearer_tech_storage.dart';
 import '../services/gemini_vision_service.dart';
 import '../services/technology_storage.dart';
 import '../theme/app_theme.dart';
@@ -81,6 +84,9 @@ class AiChatScreenState extends State<AiChatScreen> {
   late final Future<void> _ready;
 
   TechnologyItem? _selectedTech;
+
+  /// Công nghệ từ kho Excel đang dùng để so. Chỉ dùng một trong hai loại mẫu.
+  AiTechReference? _selectedTable;
   Directory? _techImagesDir;
   Directory? _chatImagesDir;
   List<TechnologyItem> _allTechnologies = const [];
@@ -185,7 +191,8 @@ class AiChatScreenState extends State<AiChatScreen> {
           _allTechnologies = techs;
           if (initialSession != null &&
               _currentSessionId == initialSession.id &&
-              _selectedTech == null) {
+              _selectedTech == null &&
+              _selectedTable == null) {
             _selectTechnologyOf(initialSession, techs);
           }
         });
@@ -256,6 +263,12 @@ class AiChatScreenState extends State<AiChatScreen> {
   ) {
     _selectedTech =
         availableTechs.where((t) => t.id == session.technologyId).firstOrNull;
+    _selectedTable = session.technologyId != null
+        ? null
+        : session.messages
+            .map((m) => m.techTable)
+            .whereType<AiTechReference>()
+            .lastOrNull;
     _initSelectedReferenceIndices();
   }
 
@@ -279,22 +292,24 @@ class AiChatScreenState extends State<AiChatScreen> {
     required DateTime createdAt,
     required List<AiChatMessage> messages,
     required TechnologyItem? technology,
+    required AiTechReference? techTable,
     bool onlyIfExists = false,
   }) async {
     if (messages.isEmpty) return;
+    final technologyName = technology?.name ?? techTable?.name;
     final meta = AiChatSession.inferMetadata(
       messages: messages,
-      technologyName: technology?.name,
+      technologyName: technologyName,
     );
     final session = AiChatSession(
       id: id,
       title: AiChatSession.buildTitle(
-        technologyName: technology?.name,
+        technologyName: technologyName,
         machineLabel: meta.machineLabel,
         messages: messages,
       ),
       technologyId: technology?.id,
-      technologyName: technology?.name,
+      technologyName: technologyName,
       machineLabel: meta.machineLabel,
       verdict: meta.verdict,
       createdAt: createdAt,
@@ -365,31 +380,27 @@ class AiChatScreenState extends State<AiChatScreen> {
   }
 
   Future<void> _openTechnologyPicker() async {
-    if (_allTechnologies.isEmpty) {
-      _showSnack(
-        'Chưa có công nghệ nào được lưu. Hãy sang tab Sổ tay để lưu ảnh mẫu trước.',
-        isError: true,
-      );
-      return;
-    }
-
-    final picked = await showModalBottomSheet<TechnologyItem>(
+    final picked = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => _TechnologyPickerSheet(
-        items: _allTechnologies,
+      builder: (context) => _ReferencePickerSheet(
+        photoItems: _allTechnologies,
         imagesDir: _techImagesDir,
         selectedId: _selectedTech?.id,
+        selectedTable: _selectedTable,
       ),
     );
 
     if (picked == null || !mounted) return;
     setState(() {
-      _selectedTech = picked;
+      _selectedTech = picked is TechnologyItem ? picked : null;
+      _selectedTable = picked is AiTechReference ? picked : null;
       _initSelectedReferenceIndices();
     });
   }
+
+  bool get _hasReference => _selectedTech != null || _selectedTable != null;
 
   /// Thêm ảnh vào khay chờ gửi. Không cần phân loại, AI tự nhận ra Đơn, màn
   /// hình trên hay dưới.
@@ -399,7 +410,7 @@ class AiChatScreenState extends State<AiChatScreen> {
   }) async {
     if (paths.isEmpty || !mounted) return;
     setState(() => _pendingSetupPaths.addAll(paths));
-    if (autoCompare && _settings.hasApiKey && _selectedTech != null) {
+    if (autoCompare && _settings.hasApiKey && _hasReference) {
       await _sendMessage();
     }
   }
@@ -542,10 +553,12 @@ class AiChatScreenState extends State<AiChatScreen> {
     final sentPaths = List.of(_pendingSetupPaths);
     final photos = await _persistPhotos(sentPaths);
     final attachments = [...refAttachments, ...photos];
+    final techTable = _selectedTable;
     final promptText = photos.isEmpty
         ? typedText
         : GeminiVisionService.buildPhotoPrompt(
             technology: _selectedTech,
+            techTable: techTable,
             photoCount: photos.length,
             question: typedText,
           );
@@ -563,7 +576,10 @@ class AiChatScreenState extends State<AiChatScreen> {
       text: promptText,
       timestamp: DateTime.now(),
       attachments: attachments,
-      referenceTechName: _selectedTech?.name,
+      referenceTechName: _selectedTech?.name ?? techTable?.name,
+      // Có ảnh mới thì luôn gửi kèm bảng; hỏi tiếp thì AI đã có ở lượt trước.
+      techTable:
+          photos.isNotEmpty || techTable != _lastSentTable ? techTable : null,
     );
 
     if (presetText == null) {
@@ -580,6 +596,9 @@ class AiChatScreenState extends State<AiChatScreen> {
     });
     await _requestReply();
   }
+
+  AiTechReference? get _lastSentTable =>
+      _messages.map((m) => m.techTable).whereType<AiTechReference>().lastOrNull;
 
   /// Câu hỏi cuối chưa được trả lời (lỗi mạng, thoát app giữa chừng).
   bool get _canResend =>
@@ -606,6 +625,7 @@ class AiChatScreenState extends State<AiChatScreen> {
     final sessionId = _currentSessionId!;
     final createdAt = _currentSessionCreatedAt ?? DateTime.now();
     final technology = _selectedTech;
+    final techTable = _selectedTable;
     final conversation = _messages.where((m) => !m.isError).toList();
     bool isShowing() => mounted && _currentSessionId == sessionId;
 
@@ -615,6 +635,7 @@ class AiChatScreenState extends State<AiChatScreen> {
       createdAt: createdAt,
       messages: conversation,
       technology: technology,
+      techTable: techTable,
     );
 
     AiChatMessage result;
@@ -666,6 +687,7 @@ class AiChatScreenState extends State<AiChatScreen> {
       createdAt: createdAt,
       messages: [...conversation, result],
       technology: technology,
+      techTable: techTable,
       onlyIfExists: !showing,
     );
     if (mounted && !showing) {
@@ -812,7 +834,7 @@ class AiChatScreenState extends State<AiChatScreen> {
           child: Scaffold(
             backgroundColor: Colors.transparent,
             appBar: vividAppBar(
-          context,
+              context,
               titleSpacing: widget.embedded ? 20 : 0,
               automaticallyImplyLeading: !widget.embedded,
               title: const Text('Kiểm máy'),
@@ -923,16 +945,16 @@ class AiChatScreenState extends State<AiChatScreen> {
                           enabled: DateTime.now().difference(msg.timestamp) <
                               const Duration(seconds: 2),
                           child: _AiMessageBubble(
-                          message: msg,
-                          isDark: isDark,
-                          resolveAttachment: _resolveAttachmentFileSync,
-                          onTapAttachment: (attIdx) =>
-                              _openAttachmentGallery(msg.attachments, attIdx),
-                          onCopy: () {
-                            Clipboard.setData(ClipboardData(text: msg.text));
-                            _showSnack('Đã sao chép phản hồi AI.');
-                          },
-                        ),
+                            message: msg,
+                            isDark: isDark,
+                            resolveAttachment: _resolveAttachmentFileSync,
+                            onTapAttachment: (attIdx) =>
+                                _openAttachmentGallery(msg.attachments, attIdx),
+                            onCopy: () {
+                              Clipboard.setData(ClipboardData(text: msg.text));
+                              _showSnack('Đã sao chép phản hồi AI.');
+                            },
+                          ),
                         ),
                       ),
                     if (showTyping)
@@ -974,6 +996,8 @@ class AiChatScreenState extends State<AiChatScreen> {
     required Color borderColor,
   }) {
     final tech = _selectedTech;
+    final table = _selectedTable;
+    final hasReference = _hasReference;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
       child: Container(
@@ -982,12 +1006,13 @@ class AiChatScreenState extends State<AiChatScreen> {
           color: cardBg,
           borderRadius: BorderRadius.circular(15),
           border: Border.all(
-            color:
-                tech != null ? SectionStyle.of(context).tint.withAlpha(90) : borderColor,
+            color: hasReference
+                ? SectionStyle.of(context).tint.withAlpha(90)
+                : borderColor,
             width: 0.9,
           ),
         ),
-        child: tech == null
+        child: !hasReference
             ? Row(
                 children: [
                   Icon(
@@ -998,7 +1023,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Chưa chọn công nghệ mẫu để đối chiếu',
+                      'Chọn công nghệ để AI so với ảnh máy',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -1020,7 +1045,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Text(
-                        'Chọn mẫu',
+                        'Chọn',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 12,
@@ -1044,7 +1069,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'Mẫu chuẩn: ${tech.name}',
+                          'Mẫu chuẩn: ${tech?.name ?? table!.name}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall?.copyWith(
@@ -1068,6 +1093,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                         onTap: () {
                           setState(() {
                             _selectedTech = null;
+                            _selectedTable = null;
                             _selectedRefPhotoIndices.clear();
                           });
                         },
@@ -1075,7 +1101,15 @@ class AiChatScreenState extends State<AiChatScreen> {
                       ),
                     ],
                   ),
-                  if (tech.imageFileNames.isNotEmpty) ...[
+                  if (table != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 22, top: 2),
+                      child: Text(
+                        '${table.source}. Chụp màn hình máy để AI so.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  if (tech != null && tech.imageFileNames.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
@@ -1139,7 +1173,7 @@ class AiChatScreenState extends State<AiChatScreen> {
     required Color cardBg,
     required Color borderColor,
   }) {
-    final tech = _selectedTech;
+    final referenceName = _selectedTech?.name ?? _selectedTable?.name;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
@@ -1225,8 +1259,8 @@ class AiChatScreenState extends State<AiChatScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  tech != null
-                      ? 'Đối chiếu công nghệ "${tech.name}"'
+                  referenceName != null
+                      ? 'Đối chiếu công nghệ "$referenceName"'
                       : 'Gửi ảnh, AI tự xem',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -1235,8 +1269,8 @@ class AiChatScreenState extends State<AiChatScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  tech != null
-                      ? 'Chụp Đơn và các màn hình máy. AI tự nhận ra từng ảnh rồi so với "${tech.name}".'
+                  referenceName != null
+                      ? 'Chụp Đơn và các màn hình máy. AI tự nhận ra từng ảnh rồi so với "$referenceName".'
                       : 'Gửi chung ảnh Đơn, màn hình trên, màn hình dưới, thứ tự nào cũng được. AI tự nhận ra từng ảnh rồi so dải cọc, mã bài và trạng thái máy.',
                   style: theme.textTheme.bodySmall?.copyWith(height: 1.42),
                   textAlign: TextAlign.center,
@@ -1248,18 +1282,18 @@ class AiChatScreenState extends State<AiChatScreen> {
                   alignment: WrapAlignment.center,
                   children: [
                     GradientPillButton(
-                      label: tech != null
+                      label: referenceName != null
                           ? 'Chụp ảnh máy & Đối chiếu'
                           : 'Chụp ảnh máy',
                       icon: Icons.camera_alt_rounded,
                       gradient: SectionStyle.of(context).gradient,
                       compact: true,
-                      onPressed: () =>
-                          _captureSetupPhoto(autoCompare: tech != null),
+                      onPressed: () => _captureSetupPhoto(
+                          autoCompare: referenceName != null),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _pickSetupPhotosFromGallery(
-                        autoCompare: tech != null,
+                        autoCompare: referenceName != null,
                       ),
                       icon: const Icon(Icons.photo_library_outlined, size: 17),
                       label: const Text('Chọn từ thư viện'),
@@ -1425,7 +1459,7 @@ class AiChatScreenState extends State<AiChatScreen> {
                           horizontal: 12,
                           vertical: 9,
                         ),
-                        hintText: _selectedTech != null
+                        hintText: _hasReference
                             ? 'Ghi chú thêm rồi bấm gửi'
                             : 'Hỏi thêm về máy này',
                       ),
@@ -1439,7 +1473,9 @@ class AiChatScreenState extends State<AiChatScreen> {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        gradient: _isSending ? null : SectionStyle.of(context).gradient,
+                        gradient: _isSending
+                            ? null
+                            : SectionStyle.of(context).gradient,
                         color: _isSending ? Colors.grey.withAlpha(80) : null,
                         borderRadius:
                             BorderRadius.circular(AppTheme.radiusControl),
