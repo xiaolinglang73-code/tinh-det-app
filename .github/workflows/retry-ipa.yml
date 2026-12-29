@@ -1,0 +1,28 @@
+name: Retry IPA when no Mac was available
+
+# GitHub cancels a job after 15 minutes in the queue without a machine. Such a
+# run never started building, so try again. Real build errors are not retried.
+on:
+  workflow_run:
+    workflows: [ "Build iOS IPA" ]
+    types: [ completed ]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 6
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+    steps:
+      - name: Rerun if no job got a machine
+        run: |
+          started=$(gh api "$RUN/jobs" --jq '[.jobs[] | select((.runner_id // 0) != 0)] | length')
+          echo "Jobs that got a machine: $started"
+          if [ "$started" = "0" ]; then
+            sleep 600
+            gh api -X POST "$RUN/rerun"
+          fi
