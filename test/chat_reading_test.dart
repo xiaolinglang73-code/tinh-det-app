@@ -118,6 +118,16 @@ void main() {
     expect(tester.getTopLeft(reply).dy, lessThan(before - 150));
     await finger.up();
     await tester.pumpAndSettle();
+
+    // Lướt tới đâu nút chọn công nghệ vẫn nằm trên cùng và bấm được.
+    final pick = find.byKey(const ValueKey('ai_pick_tech_button'));
+    expect(pick.hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(pick).dy, lessThan(tester.getTopLeft(area).dy));
+    await tester.tap(pick);
+    // Bảng chọn còn vòng chờ đọc dữ liệu nên không chờ đứng yên hẳn.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(BottomSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
   });

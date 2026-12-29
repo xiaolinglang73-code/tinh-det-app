@@ -931,15 +931,13 @@ class AiChatScreenState extends State<AiChatScreen> {
     ];
     // Bàn phím mở hoặc xoay ngang: các thanh trên cuộn cùng nội dung để ô nhập
     // luôn nằm trong màn hình.
-    // Đang đọc kết quả mà chưa chọn công nghệ thì thanh chọn cũng cuộn theo,
-    // nhường chỗ cho câu trả lời.
-    final barsScroll = compact || (_messages.isNotEmpty && !_hasReference);
-    final scrollingBars = barsScroll ? setupBars : const <Widget>[];
+    // Còn lại thì ghim thanh chọn công nghệ: đang đọc tới đâu cũng bấm được.
+    final scrollingBars = compact ? setupBars : const <Widget>[];
     final showTyping = _isSending && _sendingSessionId == _currentSessionId;
 
     return Column(
       children: [
-        if (!barsScroll) ...setupBars,
+        if (!compact) ...setupBars,
         Expanded(
           key: const ValueKey('ai_messages_area'),
           child: _messages.isEmpty
