@@ -6,11 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/speed_entry.dart';
+import '../services/drive_sync.dart';
 import '../services/speed_excel_parser.dart';
 import '../services/speed_storage.dart';
 import '../theme/app_theme.dart';
 import '../utils/vietnamese_search.dart';
 import '../widgets/app_surface.dart';
+import '../widgets/drive_sync_sheet.dart';
 import '../widgets/modern_controls.dart';
 import '../widgets/vivid.dart';
 
@@ -588,6 +590,14 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
     }
   }
 
+  Future<void> _openDriveSync() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await showDriveSyncSheet(context, DriveSync.speed);
+    if (!mounted) return;
+    await _loadDataset();
+    widget.onDataChanged?.call();
+  }
+
   Future<void> _openEditModal(SpeedEntry? initial) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final saved = await showModalBottomSheet<SpeedEntry>(
@@ -941,13 +951,23 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
           title: const Text('Bảng tốc độ'),
           actions: [
             RoundIconButton(
-              icon: _isImporting
-                  ? Icons.hourglass_top_rounded
-                  : Icons.upload_file_rounded,
-              tooltip: 'Nhập file Excel (.xlsx)',
-              onPressed: _isImporting ? null : _importFromExcel,
+              key: const ValueKey('speed_drive_button'),
+              icon: Icons.cloud_sync_rounded,
+              tooltip: 'Tự cập nhật từ Google Drive',
+              onPressed: _isImporting || _isLoading ? null : _openDriveSync,
             ),
             const SizedBox(width: 4),
+            // Có dữ liệu rồi thì nhập tay nằm trong menu, để tên trang đủ chỗ.
+            if (_dataset.entries.isEmpty) ...[
+              RoundIconButton(
+                icon: _isImporting
+                    ? Icons.hourglass_top_rounded
+                    : Icons.upload_file_rounded,
+                tooltip: 'Nhập file Excel (.xlsx)',
+                onPressed: _isImporting ? null : _importFromExcel,
+              ),
+              const SizedBox(width: 4),
+            ],
             RoundIconButton(
               icon: Icons.add_rounded,
               tooltip: 'Thêm dòng mới',
@@ -987,7 +1007,7 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                       children: [
                         Icon(Icons.upload_file_rounded, size: 18),
                         SizedBox(width: 8),
-                        Text('Cập nhật file Excel'),
+                        Flexible(child: Text('Cập nhật file Excel')),
                       ],
                     ),
                   ),
@@ -1660,6 +1680,11 @@ class SpeedTableScreenState extends State<SpeedTableScreen> {
                 onPressed: _isImporting ? null : _importFromExcel,
               ),
               const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: _isImporting ? null : _openDriveSync,
+                icon: const Icon(Icons.cloud_sync_rounded, size: 18),
+                label: const Text('Tự cập nhật từ Google Drive'),
+              ),
               TextButton.icon(
                 onPressed: () => _openEditModal(null),
                 icon: const Icon(Icons.add_rounded, size: 18),

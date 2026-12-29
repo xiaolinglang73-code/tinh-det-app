@@ -73,6 +73,7 @@ class AiChatScreenState extends State<AiChatScreen> {
     },
   );
   final ScrollController _scrollController = ScrollController();
+  final Map<String, GlobalKey> _messageKeys = {};
   final ImagePicker _imagePicker = ImagePicker();
 
   AiSettings _settings = const AiSettings();
@@ -337,6 +338,28 @@ class AiChatScreenState extends State<AiChatScreen> {
     final dir = _techImagesDir;
     if (dir == null || fileName.isEmpty) return null;
     return File('${dir.path}${Platform.pathSeparator}$fileName');
+  }
+
+  /// Đưa đầu câu trả lời cuối lên trên cùng để đọc từ kết luận xuống, không
+  /// phải lướt ngược từ cuối.
+  void _scrollToLastReply({int tries = 3}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final reply = _messages.where((m) => !m.isUser).lastOrNull;
+      final target = _messageKeys[reply?.id]?.currentContext;
+      if (target != null) {
+        Scrollable.ensureVisible(
+          target,
+          duration: Motion.of(context, Motion.enter),
+          curve: Motion.curve,
+        );
+        return;
+      }
+      // Câu trả lời nằm xa nên chưa được dựng: xuống cuối rồi tìm lại.
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      if (tries > 0) _scrollToLastReply(tries: tries - 1);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _scrollToBottom() {
@@ -669,7 +692,7 @@ class AiChatScreenState extends State<AiChatScreen> {
         if (showing) _messages.add(result);
       });
       if (showing) {
-        _scrollToBottom();
+        _scrollToLastReply();
         _buzzFor(result);
       }
     }
@@ -755,7 +778,7 @@ class AiChatScreenState extends State<AiChatScreen> {
             _pendingSetupPaths.clear();
             _applySessionState(session, _allTechnologies);
           });
-          _scrollToBottom();
+          _scrollToLastReply();
         },
         onStartNew: () {
           Navigator.pop(context);
@@ -908,12 +931,15 @@ class AiChatScreenState extends State<AiChatScreen> {
     ];
     // Bàn phím mở hoặc xoay ngang: các thanh trên cuộn cùng nội dung để ô nhập
     // luôn nằm trong màn hình.
-    final scrollingBars = compact ? setupBars : const <Widget>[];
+    // Đang đọc kết quả mà chưa chọn công nghệ thì thanh chọn cũng cuộn theo,
+    // nhường chỗ cho câu trả lời.
+    final barsScroll = compact || (_messages.isNotEmpty && !_hasReference);
+    final scrollingBars = barsScroll ? setupBars : const <Widget>[];
     final showTyping = _isSending && _sendingSessionId == _currentSessionId;
 
     return Column(
       children: [
-        if (!compact) ...setupBars,
+        if (!barsScroll) ...setupBars,
         Expanded(
           key: const ValueKey('ai_messages_area'),
           child: _messages.isEmpty
@@ -933,12 +959,14 @@ class AiChatScreenState extends State<AiChatScreen> {
                 )
               : ListView(
                   controller: _scrollController,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.only(bottom: 16),
                   children: [
                     ...scrollingBars,
                     for (final msg in _messages)
                       Padding(
-                        key: ValueKey(msg.id),
+                        key: _messageKeys.putIfAbsent(msg.id, GlobalKey.new),
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                         child: FadeSlideIn(
                           // Chỉ tin vừa đến mới trượt vào, mở lịch sử thì không.
@@ -1629,11 +1657,13 @@ class _AiMessageBubble extends StatelessWidget {
             ),
             const Spacer(),
             if (!message.isError)
-              GestureDetector(
-                onTap: onCopy,
-                child: Icon(
+              IconButton(
+                key: const ValueKey('ai_copy_reply'),
+                tooltip: 'Sao chép câu trả lời',
+                onPressed: onCopy,
+                icon: Icon(
                   Icons.copy_rounded,
-                  size: 15,
+                  size: 18,
                   color: theme.textTheme.bodySmall?.color,
                 ),
               ),

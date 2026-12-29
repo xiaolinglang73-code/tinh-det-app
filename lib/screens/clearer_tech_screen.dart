@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../models/clearer_tech.dart';
 import '../models/machine_panels.dart';
 import '../services/clearer_tech_storage.dart';
+import '../services/drive_sync.dart';
 import '../services/speed_excel_parser.dart';
 import '../theme/app_theme.dart';
 import '../utils/vietnamese_search.dart';
 import '../widgets/app_surface.dart';
+import '../widgets/drive_sync_sheet.dart';
 import '../widgets/modern_controls.dart';
 import '../widgets/motion.dart';
 import '../widgets/vivid.dart';
@@ -196,7 +198,14 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
       // Lần mở trước chưa đọc được thì phải đọc lại, tránh ghi đè dữ liệu cũ.
       final current =
           _loadFailed ? await ClearerTechStorage.instance.load() : _library;
-      if (!mounted || !await _confirmShrinking(current, sheets)) return;
+      final saved = {for (final s in current.sheets) s.name: s.items.length};
+      final fewer = [
+        for (final s in sheets)
+          if (s.items.length < (saved[s.name] ?? 0))
+            '${s.shortName}: đang có ${saved[s.name]}, file này có ${s.items.length}',
+      ];
+      if (!mounted) return;
+      if (fewer.isNotEmpty && !await confirmFewerRows(context, fewer)) return;
       final next = current.withSheets(sheets);
       await ClearerTechStorage.instance.save(next);
       if (!mounted) return;
@@ -217,39 +226,10 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
     }
   }
 
-  /// File có ít dòng hơn bảng đang lưu thường là bản cũ: hỏi trước khi thay.
-  Future<bool> _confirmShrinking(
-    ClearerLibrary current,
-    List<ClearerSheet> incoming,
-  ) async {
-    final saved = {for (final s in current.sheets) s.name: s.items.length};
-    final shrinking = [
-      for (final s in incoming)
-        if (s.items.length < (saved[s.name] ?? 0))
-          '${s.shortName}: đang có ${saved[s.name]}, file này có ${s.items.length}',
-    ];
-    if (shrinking.isEmpty) return true;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('File này ít dòng hơn'),
-        scrollable: true,
-        content: Text(
-          '${shrinking.join('\n')}\n\nCó thể đây là bản Excel cũ. Thay bằng file này sẽ mất các dòng còn thiếu.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Giữ bản đang có'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Vẫn thay'),
-          ),
-        ],
-      ),
-    );
-    return confirmed ?? false;
+  Future<void> _openDriveSync() async {
+    _searchFocus.unfocus();
+    await showDriveSyncSheet(context, DriveSync.tech);
+    if (mounted) await reloadData();
   }
 
   void _failImport(String message) {
@@ -367,6 +347,13 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
           context,
           title: const Text('Công nghệ'),
           actions: [
+            RoundIconButton(
+              key: const ValueKey('tech_drive_button'),
+              icon: Icons.cloud_sync_rounded,
+              tooltip: 'Tự cập nhật từ Google Drive',
+              onPressed: _isImporting || _isLoading ? null : _openDriveSync,
+            ),
+            const SizedBox(width: 4),
             RoundIconButton(
               key: const ValueKey('tech_import_button'),
               icon: _isImporting
@@ -486,6 +473,14 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
               gradient: SectionStyle.of(context).gradient,
               onPressed: _isImporting ? null : _import,
             ),
+            if (!_loadFailed) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: _isImporting ? null : _openDriveSync,
+                icon: const Icon(Icons.cloud_sync_rounded, size: 20),
+                label: const Text('Tự cập nhật từ Google Drive'),
+              ),
+            ],
           ],
         ),
       ),
@@ -530,8 +525,9 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           runSpacing: 6,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 QuickValuePill(
                   key: const ValueKey('tech_filter_month'),
@@ -547,7 +543,6 @@ class ClearerTechScreenState extends State<ClearerTechScreen> {
                     onPicked: (v) => _month = v,
                   ),
                 ),
-                const SizedBox(width: 6),
                 QuickValuePill(
                   key: const ValueKey('tech_filter_count'),
                   showArrow: true,

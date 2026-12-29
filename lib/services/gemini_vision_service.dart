@@ -71,7 +71,7 @@ CÁC TIÊU CHÍ BẮT BUỘC KHI KIỂM TRA & ĐỐI CHIẾU:
 2. Khớp dải cọc (vị trí cọc / phạm vi / cọc đầu – cọc cuối):
    - Đọc toàn bộ các nhóm/dải theo mục "Sau đổi" trên phiếu báo (bao gồm cả phần ghi chú sửa tay tách dải hoặc gộp dải nếu có).
    - So sánh từng dải (cọc đầu – cọc cuối) trên phiếu báo với màn hình điều khiển (Uster / Loepfe / Savio / VOS III) trên và dưới: phải chia đúng phạm vi, không lệch cọc đầu/cọc cuối, không thiếu hoặc thừa dải.
-   - BỎ QUA DÒNG CỌC 1–1: trên danh sách Nhóm sợi, dòng có cọc Đầu = 1 và Cuối = 1 là nhóm để chờ, không chạy. Không đối chiếu mã bài, không xét trạng thái (kể cả "Xác định" / "Không xác định"), không tính là dải thừa, dải trùng hay điểm lệch, và không liệt kê ra. Chỉ kiểm các dải còn lại, ví dụ 1–24, 25–28, 29–36.
+   - BỎ QUA DÒNG CỌC 1–1: trên danh sách Nhóm sợi, dòng có cọc Đầu = 1 và Cuối = 1 là nhóm để chờ, không chạy. Không đối chiếu mã bài, không xét trạng thái (kể cả "Xác định" / "Không xác định"), không tính là dải thừa, dải trùng hay điểm lệch, và không liệt kê ra. Trên Loepfe thường có vài dòng 1–1 nằm đầu danh sách và để "Xác định": đó là bình thường, không nhắc chuyển Sản xuất, không viết kiểu "4 nhóm đầu tiên đang ở Xác định". Chỉ kiểm các dải còn lại, ví dụ 1–24, 25–28, 29–36.
    - G1, G2... G12 ở menu và "Cọc ..." trong thanh cảnh báo không phải số máy.
 
 3. Khớp mã bài (tên sản phẩm / số hiệu / chi số sợi):
@@ -100,11 +100,31 @@ Cấu trúc trả lời ngắn gọn, dễ đọc trên điện thoại:
   `KẾT LUẬN NHANH: CÓ SAI LỆCH` (chỉ cần 1 điểm lệch)
   `KẾT LUẬN NHANH: CHƯA ĐỦ RÕ ĐỂ ĐỌC` (thiếu ảnh/dải hoặc ảnh mờ, và chưa thấy điểm lệch nào)
 - **SỐ MÁY & ĐỘ RÕ DỮ LIỆU**: Số máy đọc được ở Đơn / Màn hình trên / Màn hình dưới; cảnh báo ngay nếu lệch máy hoặc thiếu/mờ vùng nào.
-- **ĐỐI CHIẾU DẢI CỌC & MÃ BÀI**: liệt kê từng dải `Cọc đầu–Cọc cuối`: Đơn (`Sau đổi`) = ... | Màn hình (Trên/Dưới) = ... -> Khớp (hoặc Hợp lệ do viết tắt/lách luật) / Lệch.
-- **TRẠNG THÁI & XƠ MÀU / CÔNG NGHỆ**: mũi tên xanh (Savio/Uster/VOS III), trạng thái Sản xuất/Xác định & Cài đặt xơ màu (Loepfe), và thông số công nghệ chuẩn nếu có.
+- **ĐỐI CHIẾU DẢI CỌC & MÃ BÀI**: mỗi dải đúng một dòng theo mẫu `- 25–28: Đơn = F70JC40-CFA0-KB | Máy = F70JC40-CFA0-KB -> Khớp` (hoặc `-> Hợp lệ, viết tắt` / `-> Lệch, lý do ngắn`). Không đánh số "Dải 1, Dải 2", không thêm ghi chú trong dấu sao.
+- **TRẠNG THÁI & XƠ MÀU / CÔNG NGHỆ**: mũi tên xanh (Savio/Uster/VOS III), trạng thái Sản xuất/Xác định & Cài đặt xơ màu (Loepfe), và thông số công nghệ chuẩn nếu có. Dải nào chưa Sản xuất thì phải ghi rõ cọc đầu–cọc cuối, ví dụ `- 25–28: Xác định, cần chuyển Sản xuất`; dòng cọc 1–1 thì không ghi. Mọi dải đang chạy đều Sản xuất thì chỉ ghi `Các dải đang chạy đều Sản xuất`.
 - **CẦN CHỈNH LẠI** (nếu có sai lệch): nêu rõ dải cọc, mã bài hoặc trạng thái cần sửa lại.
 Không dùng ký hiệu LaTeX (\$...\$); viết số, dải cọc và phần trăm bình thường để dễ đọc trên điện thoại.
 ''';
+
+  /// Nhắc lại ngay sau ảnh: lời dặn nằm xa trong [systemPrompt] hay bị AI bỏ sót.
+  static const String idleRowsReminder =
+      'Nhắc lại trước khi trả lời: đọc cột Đầu và Cuối của từng dòng Nhóm sợi. '
+      'Dòng nào Đầu = 1 và Cuối = 1 là nhóm để chờ: bỏ hẳn, không nhắc tới mã, '
+      'trạng thái "Xác định" hay số lượng các dòng đó, không tính là lệch.';
+
+  static final RegExp _idleRow = RegExp(
+    r'^[\s\-•*]*(?:(?:dải|nhóm|cọc|trạng thái)\b[^:\d]*)*(?:\d{1,2}\s*)?[(\[`*\s]*'
+    r'(?<!\d)1\s*[-–—]\s*1(?!\d|\s*[-–—,])[)\]`*\s]*(?:\([^)]*\))?[`*\s]*:',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  /// Bỏ dòng AI vẫn viết về cọc 1–1. Chỉ bỏ khi dòng ghi đúng dải 1–1, câu nào
+  /// không rõ dải thì giữ để không giấu mất cảnh báo thật.
+  static String dropIdleRows(String reply) => reply
+      .split('\n')
+      .where((line) => !_idleRow.hasMatch(line))
+      .join('\n');
 
   static String mimeTypeForPath(String filePath) {
     final ext = p.extension(filePath).toLowerCase();
@@ -275,6 +295,8 @@ Không dùng ký hiệu LaTeX (\$...\$); viết số, dải cọc và phần tr�
         }
       }
 
+      if (i == latestAttachMsgIdx) parts.add({'text': idleRowsReminder});
+
       if (parts.isEmpty) continue;
       contents.add({
         'role': msg.isUser ? 'user' : 'model',
@@ -348,11 +370,12 @@ Không dùng ký hiệu LaTeX (\$...\$); viết số, dải cọc và phần tr�
       history: history,
       activeTechnology: activeTechnology,
     );
-    return sendRawRequest(
+    final reply = await sendRawRequest(
       apiKey: settings.apiKey,
       model: settings.model,
       body: body,
     );
+    return dropIdleRows(reply);
   }
 
   Future<({int statusCode, String body})> _postOnce({

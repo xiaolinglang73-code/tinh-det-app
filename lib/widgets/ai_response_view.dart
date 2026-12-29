@@ -6,6 +6,9 @@ import '../utils/vietnamese_search.dart';
 
 /// Hiển thị phản hồi của YIDOAN AI sạch đẹp: tự bỏ ký tự thô (`**`, `*`, `` ` ``),
 /// bôi đậm đề mục và tô màu trực quan các kết luận Khớp / Lệch / Trạng thái máy.
+///
+/// Không dùng SelectableText: ngón tay đặt yên trên chữ rồi kéo sẽ thành chọn
+/// chữ và khung chat đứng im. Muốn lấy chữ thì có nút sao chép ở mỗi câu trả lời.
 class AiResponseView extends StatelessWidget {
   final String text;
   final bool isError;
@@ -29,7 +32,7 @@ class AiResponseView extends StatelessWidget {
     );
 
     if (isError) {
-      return SelectableText(text, style: baseStyle);
+      return Text(text, style: baseStyle);
     }
 
     // Dòng so sánh từng dải cọc được vẽ thành hàng riêng, phần còn lại là chữ.
@@ -96,6 +99,12 @@ class AiResponseView extends StatelessWidget {
         isBullet = true;
       }
 
+      // `*nghiêng*` không cần hiện dấu sao
+      line = line.replaceAllMapped(
+        RegExp(r'(?<!\*)\*(?![\s*])([^*]+)\*(?!\*)'),
+        (m) => m[1]!,
+      );
+
       final normLine = VietnameseSearch.normalize(line);
       final isAdjustSection = normLine.startsWith('can chinh lai');
       final isQuickVerdict = normLine.startsWith('ket luan nhanh');
@@ -128,7 +137,7 @@ class AiResponseView extends StatelessWidget {
       }
     }
 
-    return SelectableText.rich(
+    return Text.rich(
       TextSpan(style: baseStyle, children: spans),
     );
   }
@@ -247,7 +256,8 @@ class AiResponseView extends StatelessWidget {
 }
 
 /// Một dòng AI so sánh dải cọc, dạng
-/// `1-24: Đơn = A | Màn hình = B -> Khớp`.
+/// `1-24: Đơn = A | Màn hình = B -> Khớp`, kể cả khi AI đánh số
+/// `Dải 2 (25 - 28): Đơn = A | Thực tế máy = B -> Khớp`.
 class SpindleRangeCheck {
   final String range;
   final String order;
@@ -270,8 +280,9 @@ class SpindleRangeCheck {
   });
 
   static final RegExp _pattern = RegExp(
-    r'^\s*(?:[-•]\s*)?(?:dải(?:\s+cọc)?\s*)?(\d{1,4}\s*[-–—]\s*\d{1,4})\s*:\s*'
-    r'đơn[^=|]*=\s*(.+?)\s*\|\s*(?:màn hình|máy)[^=|]*=\s*(.+?)\s*(?:->|→)\s*(.+?)\s*$',
+    r'^\s*(?:[-•]\s*)?(?:dải(?:\s+cọc)?\s*)?(?:(?:\d{1,2}\s*)?\(\s*)?'
+    r'(\d{1,4}\s*[-–—]\s*\d{1,4})\s*\)?\s*:\s*'
+    r'đơn[^=|]*=\s*(.+?)\s*\|\s*(?:thực tế\s+)?(?:trên\s+)?(?:màn hình|máy)[^=|]*=\s*(.+?)\s*(?:->|→)\s*(.+?)\s*$',
     caseSensitive: false,
     unicode: true,
   );
@@ -351,7 +362,7 @@ class _SpindleRangeTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: SelectableText.rich(
+            child: Text.rich(
               TextSpan(
                 children: [
                   TextSpan(text: '${row.sourceLabel} ', style: muted),

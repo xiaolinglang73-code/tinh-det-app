@@ -1403,8 +1403,9 @@ void main() {
 
     final parts = ((capturedJson?['contents'] as List).first as Map)['parts']
         as List;
-    // Prompt text + 3 cặp [nhãn text, inline_data] = 7 parts
-    expect(parts.length, 7);
+    // Prompt text + 3 cặp [nhãn text, inline_data] + lời nhắc cọc 1–1 = 8 parts
+    expect(parts.length, 8);
+    expect((parts.last as Map)['text'], GeminiVisionService.idleRowsReminder);
     for (final (i, part) in [1, 3, 5].indexed) {
       expect((parts[part] as Map)['text'], '[ẢNH CHỤP #${i + 1}]');
     }

@@ -181,8 +181,8 @@ void main() {
 
     final contents = capturedJson?['contents'] as List;
     final parts = (contents.first as Map)['parts'] as List;
-    // Gồm text prompt + 2 cặp [nhãn text, inline_data ảnh] = 5 parts
-    expect(parts.length, 5);
+    // Text prompt + 2 cặp [nhãn text, inline_data ảnh] + lời nhắc cọc 1–1 = 6
+    expect(parts.length, 6);
     expect(
       ((parts[2] as Map)['inline_data'] as Map)['mime_type'],
       'image/png',

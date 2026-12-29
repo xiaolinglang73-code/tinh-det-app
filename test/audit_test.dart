@@ -244,7 +244,9 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byTooltip('Nhập file Excel (.xlsx)').first);
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cập nhật file Excel'));
     await tester.pumpAndSettle();
     expect(find.textContaining('sẽ bị xóa'), findsNothing);
     await tester.tap(find.text('Thay thế bảng cũ'));

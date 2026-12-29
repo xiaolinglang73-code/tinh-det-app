@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/ai_chat_message.dart';
@@ -5,10 +7,12 @@ import '../models/calculation_history.dart';
 import '../models/formula_definition.dart';
 import '../services/ai_chat_storage.dart';
 import '../services/calculation_history_storage.dart';
+import '../services/drive_sync.dart';
 import '../services/note_storage.dart';
 import '../services/speed_storage.dart';
 import '../services/technology_storage.dart';
 import '../widgets/backup_restore_sheet.dart';
+import '../widgets/drive_sync_sheet.dart';
 import '../widgets/modern_controls.dart';
 import '../widgets/motion.dart';
 import 'ai_chat_screen.dart';
@@ -26,7 +30,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final GlobalKey<FormulaScreenState> _formulaScreenKey =
       GlobalKey<FormulaScreenState>();
   final GlobalKey<AiChatScreenState> _aiScreenKey =
@@ -38,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<SpeedTableScreenState> _speedScreenKey =
       GlobalKey<SpeedTableScreenState>();
 
+  Timer? _syncTimer;
   int _selectedIndex = 0;
   String _selectedFormulaId = FormulaDefinition.yarnFactorId;
   int _technologyCount = 0;
@@ -55,7 +60,56 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshCounts();
+    _autoSync();
+    // App để mở cả ca thì cứ 5 phút xem file trên Drive một lần.
+    _syncTimer = Timer.periodic(
+      const Duration(minutes: 5),
+      (_) => _autoSync(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _syncTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _autoSync();
+  }
+
+  /// Lấy công nghệ và bảng tốc độ mới từ Google Drive, mục nào đã nối link.
+  Future<void> _autoSync() async {
+    // Lần lượt từng file để nếu cần hỏi thì không chồng hai hộp thoại.
+    final updated = <String>[];
+    for (final (sync, reload) in [
+      (DriveSync.tech, () async => _clearerKey.currentState?.reloadData()),
+      (DriveSync.speed, () async => _speedScreenKey.currentState?.reloadData()),
+    ]) {
+      final result = await sync.autoSync(
+        onShrinking: (lines) async =>
+            mounted && await confirmFewerRows(context, lines),
+      );
+      if (!mounted) return;
+      if (result?.status != DriveSyncStatus.updated) continue;
+      updated.add('${result!.count} ${sync.unit}');
+      await reload();
+      if (!mounted) return;
+    }
+    if (updated.isEmpty) return;
+    _refreshCounts();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(
+          'Đã cập nhật ${updated.join(' và ')} từ Google Drive.',
+        ),
+      ),
+    );
   }
 
   Future<void> _refreshCounts() async {
